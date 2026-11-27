@@ -93,3 +93,11 @@ describe('calibración del modelo', () => {
     expect(getMetrics(run(level.seed, 16)).meanDelay).toBeGreaterThan(s1);
   });
 });
+
+describe('valor dorado (no debe cambiar al refactorizar sim/)', () => {
+  it('nivel 1, semilla 1, ciclo 60', () => {
+    const w = createWorld(level, 1, { cycle: 60 });
+    runFor(w, level.duration);
+    expect(getMetrics(w).meanDelay).toBe(26.254289200757544);
+  });
+});
