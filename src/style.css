@@ -68,3 +68,26 @@ button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: v
 footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 16px 24px; }
 @media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+
+/* Campaña */
+.topRight { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.lang button { min-width: 44px; padding: 6px 10px; }
+.ctl { display: grid; gap: 6px; padding-bottom: 6px; }
+.menu { max-width: 1180px; margin: 0 auto; padding: 8px clamp(12px, 3vw, 28px) 20px; display: grid; gap: 12px; }
+.menuIntro { color: var(--muted); max-width: 70ch; }
+.levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.levelCard { width: 100%; height: 100%; text-align: left; display: grid; gap: 4px; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(20,30,50,.06); font-weight: 500; }
+.levelCard:hover:not(:disabled) { background: #eef4fd; border-color: var(--accent); }
+.levelCard:disabled { cursor: not-allowed; background: #ebe7de; color: #4f5566; }
+.levelCard .num { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+.levelCard:disabled .num { background: #5d6578; }
+.levelCard .lname { font-weight: 700; font-size: 1.05rem; }
+.levelCard .lconcept { color: var(--muted); font-size: .9rem; }
+.levelCard .lstars { color: #b36b00; font-size: 1.3rem; letter-spacing: .08em; }
+.levelCard .lstate { color: var(--muted); font-size: .8rem; }
+.kpis .wide { grid-column: 1 / -1; }
+.kpis .wide.bad { background: #5b1a1a; }
+.kpis .wide.bad dd { color: #ffb4ae; }
+.riskText { color: #a4161a; font-weight: 600; }
+.resultBox .row { margin-top: 6px; }
+[hidden] { display: none !important; }

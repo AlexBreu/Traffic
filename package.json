@@ -10,9 +10,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "calibrar": "vite-node scripts/calibrar.ts"
+    "barrido": "vite-node scripts/barrido.ts --"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vite-node": "^6.0.0",

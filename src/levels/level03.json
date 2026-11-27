@@ -1,0 +1,65 @@
+{
+  "id": 3,
+  "i18n": "level3",
+  "concept": "lost_time",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 600,
+    "S": 600,
+    "E": 600,
+    "W": 600
+  },
+  "defaults": {
+    "cycle": 60,
+    "yellow": 2,
+    "allRed": 1
+  },
+  "controls": {
+    "hobbie": [
+      "yellow"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      26,
+      40,
+      90
+    ]
+  },
+  "explain": [
+    {
+      "when": "conflicts>0",
+      "key": "level3.explain.risky"
+    },
+    {
+      "when": "stars==3",
+      "key": "level3.explain.good"
+    },
+    {
+      "key": "level3.explain.long"
+    }
+  ]
+}

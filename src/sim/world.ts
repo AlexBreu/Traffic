@@ -1,10 +1,14 @@
 import { exponential } from './rng';
 import { createFixedTime } from './controllers/fixed';
+import { createActuated } from './controllers/actuated';
+import { phaseIndex } from './phases';
 import {
   APPROACHES,
   type LevelJson,
+  type Approach,
   type Metrics,
   type Settings,
+  DEFAULT_SETTINGS,
   type Vehicle,
   type World,
 } from './types';
@@ -20,14 +24,16 @@ export const CAR = {
   T: 1.3, // intervalo de seguimiento deseado (s)
   s0: 2, // hueco mínimo (m)
   len: 4.5,
-  /** Desaceleración que se considera posible para decidir si se frena ante el amarillo. */
-  bStop: 4,
+  /** Desaceleración que un conductor acepta para frenar ante el amarillo: 3,05 m/s² (10 ft/s², criterio de ITE). */
+  bStop: 3.05,
+  /** Tiempo de percepción-reacción ante el amarillo (s). Con él, el amarillo de ITE para 50 km/h sale ≈ 3,3 s. */
+  tReact: 1,
   /** Hueco mínimo libre en la entrada para insertar un vehículo (m). */
   entryGap: 8,
 };
 
 export function createWorld(level: LevelJson, seed: number, settings?: Partial<Settings>): World {
-  const s: Settings = { cycle: settings?.cycle ?? level.default.cycle };
+  const s: Settings = { ...DEFAULT_SETTINGS, ...level.defaults, ...settings };
   const world: World = {
     level,
     settings: s,
@@ -42,13 +48,33 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
     intersection: {
       id: 'main',
       signals: { N: 'red', E: 'red', S: 'red', W: 'red' },
-      controller: createFixedTime({ cycle: s.cycle, yellow: level.signal.yellow, allRed: level.signal.allRed }),
+      controller: s.mode === 1 ? createActuated() : createFixedTime(),
+      state: { phase: 0, sub: 0, timer: 0, gap: 0 },
     },
-    stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0 },
+    stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0, conflicts: 0 },
+    inConflict: false,
   };
-  for (const a of APPROACHES) world.nextArrival[a] = exponential(world.rng, level.demand[a]);
+  for (const a of APPROACHES) world.nextArrival[a] = nextArrival(world, a, 0);
   world.intersection.signals = world.intersection.controller.decide(world, world.intersection, DT);
   return world;
+}
+
+/**
+ * Próxima llegada de Poisson desde `from`. Con demanda por periodos se vuelve a sortear en cada
+ * frontera (la exponencial no tiene memoria), y sin periodos consume el RNG igual que antes.
+ */
+function nextArrival(world: World, a: Approach, from: number): number {
+  const periods = world.level.periods;
+  if (!periods) return from + exponential(world.rng, world.level.demand[a]);
+  let t = from;
+  for (;;) {
+    let i = periods.findIndex((p) => t < p.until);
+    const last = i < 0 || i === periods.length - 1;
+    if (i < 0) i = periods.length - 1;
+    const dt = exponential(world.rng, periods[i].demand[a]);
+    if (last || t + dt < periods[i].until) return t + dt;
+    t = periods[i].until;
+  }
 }
 
 function idm(v: number, dv: number, gap: number): number {
@@ -67,7 +93,7 @@ export function step(world: World, dt: number = DT): void {
     while (world.nextArrival[a] <= t) {
       world.pending[a].push(world.nextArrival[a]);
       stats.generated++;
-      world.nextArrival[a] += exponential(world.rng, level.demand[a]);
+      world.nextArrival[a] = nextArrival(world, a, world.nextArrival[a]);
     }
   }
 
@@ -85,7 +111,7 @@ export function step(world: World, dt: number = DT): void {
       const veh = lane[i];
       if (sig === 'green') veh.decision = 'none';
       else if (!veh.crossed && veh.decision === 'none') {
-        const canStop = -veh.x >= (veh.v * veh.v) / (2 * CAR.bStop);
+        const canStop = -veh.x >= veh.v * CAR.tReact + (veh.v * veh.v) / (2 * CAR.bStop);
         veh.decision = canStop ? 'stop' : 'go';
       }
       let a_i = CAR.a * (1 - Math.pow(veh.v / CAR.v0, 4));
@@ -102,6 +128,8 @@ export function step(world: World, dt: number = DT): void {
       if (!veh.crossed && veh.x >= 0) {
         veh.crossed = true;
         stats.crossed++;
+        // Cruzar la línea con el semáforo en rojo es un evento de riesgo, igual que un conflicto en la caja.
+        if (sig === 'red') stats.conflicts++;
         stats.sumDelayCrossed += t + dt - veh.tGen - L / CAR.v0;
       }
       // Una parada por vehículo: cuenta a quien tuvo que detenerse antes de la línea.
@@ -116,6 +144,13 @@ export function step(world: World, dt: number = DT): void {
       stats.exited++;
     }
   }
+
+  // 3b. Conflictos: vehículos de fases distintas coincidiendo dentro de la caja.
+  const phasesIn = new Set<number>();
+  for (const v of inBox(world)) phasesIn.add(phaseIndex(level, v.approach));
+  const mixed = phasesIn.size > 1;
+  if (mixed && !world.inConflict) stats.conflicts++;
+  world.inConflict = mixed;
 
   // 4. Ingreso de vehículos pendientes si hay hueco en la entrada.
   for (const a of APPROACHES) {
@@ -187,6 +222,7 @@ export function getMetrics(world: World): Metrics {
     maxQueue: stats.maxQueue,
     queueNow,
     stops: stats.stops,
+    conflicts: stats.conflicts,
     crossed: stats.crossed,
     generated: stats.generated,
     los: losFromDelay(meanDelay),

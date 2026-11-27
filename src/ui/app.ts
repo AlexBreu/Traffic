@@ -1,228 +1,373 @@
-import { t } from '../i18n';
-import { LEVELS } from '../levels';
+import { fmtNumber, getLocale, initLocale, LOCALES, setLocale, t, type Locale } from '../i18n';
+import { CONTROLS, LEVELS } from '../levels';
 import { createRenderer } from '../render/canvas';
-import { createWorld, getMetrics, step, DT, type LevelJson, type World } from '../sim';
+import {
+  createWorld, DEFAULT_SETTINGS, evaluate, getMetrics, starsFor, step, DT,
+  type LevelJson, type Settings, type World,
+} from '../sim';
 import { drawChart } from './chart';
+import { pickExplain } from './explain';
 import { getBest, saveBest } from './progress';
 
 const DIFFICULTY = 'hobbie';
+type Screen = { name: 'menu' } | { name: 'level'; id: number };
 
 export function mountApp(root: HTMLElement): void {
-  const level: LevelJson = LEVELS[0];
-  const [s3, s2, s1] = level.stars[DIFFICULTY];
-  let cycle = level.default.cycle;
-  let speed = 1;
-  let playing = false;
-  let finished = false;
-  let world: World = createWorld(level, level.seed, { cycle });
-  let history: [number, number][] = [[0, 0]];
-  let acc = 0;
-  let last = 0;
+  initLocale();
+  const params = new URLSearchParams(location.search);
+  const unlockAll = params.has('unlock');
+  const startLevel = Number(params.get('nivel')) || 0;
+  let screen: Screen = LEVELS.some((l) => l.id === startLevel) ? { name: 'level', id: startLevel } : { name: 'menu' };
+  let cleanup: (() => void) | null = null;
 
-  root.innerHTML = `
-  <header class="top">
-    <div>
-      <h1>${t('app.title')}</h1>
-      <p class="sub">${t('app.subtitle')}</p>
-    </div>
-    <span class="badge">${t('app.maqueta')}</span>
-  </header>
-  <main class="layout">
-    <section class="mapcard" aria-label="${t('map.alt')}">
-      <canvas id="map" role="img" aria-label="${t('map.alt')}"></canvas>
-      <div class="legend" id="signals" aria-live="off"></div>
-    </section>
-    <aside class="panel">
-      <div class="card">
-        <p class="eyebrow">${t('level.chapter')} · ${t('level1.difficulty')}</p>
-        <h2>${t('level1.name')}</h2>
-        <p>${t('level1.intro')}</p>
-        <p class="goal">${t('level1.goal', { s3 })}</p>
-        <p class="help" id="bestLine"></p>
+  const isUnlocked = (l: LevelJson): boolean =>
+    unlockAll || l.id === LEVELS[0].id || (getBest(l.id - 1, DIFFICULTY)?.stars ?? 0) >= 1;
+
+  function header(back: boolean): string {
+    const langs = LOCALES.map(
+      (l) => `<button data-lang="${l}" aria-pressed="${l === getLocale()}" lang="${l}">${t('lang.' + l)}</button>`,
+    ).join('');
+    return `<header class="top">
+      <div>
+        <h1>${t('app.title')}</h1>
+        <p class="sub">${t('app.subtitle')}</p>
       </div>
-      <div class="card">
-        <h3>${t('controls.title')}</h3>
-        <label class="field" for="cycle">
-          <span>${t('controls.cycle')}</span>
-          <output id="cycleOut" for="cycle"></output>
-        </label>
-        <input id="cycle" type="range" min="16" max="120" step="2" value="${cycle}" aria-describedby="cycleHelp" />
-        <p class="help" id="cycleHelp">${t('controls.cycleHelp')}</p>
-        <div class="row">
-          <button id="play" class="primary"></button>
-          <button id="reset">${t('btn.reset')}</button>
-          <button id="finish">${t('btn.finish')}</button>
-        </div>
-        <div class="row speed" role="group" aria-label="${t('speed.label')}">
-          <span class="lbl">${t('speed.label')}</span>
-          <button data-speed="1" aria-pressed="true">×1</button>
-          <button data-speed="2" aria-pressed="false">×2</button>
-          <button data-speed="4" aria-pressed="false">×4</button>
-        </div>
-        <p class="status" id="status" role="status"></p>
+      <div class="topRight">
+        ${back ? `<button id="toMenu">← ${t('menu.back')}</button>` : ''}
+        <div class="row lang" role="group" aria-label="${t('lang.label')}">${langs}</div>
+        <span class="badge">${t('app.maqueta')}</span>
       </div>
-      <div class="card dark">
-        <h3>${t('kpi.title')}</h3>
-        <dl class="kpis">
-          <div><dt>${t('kpi.time')}</dt><dd id="kTime"></dd></div>
-          <div><dt>${t('kpi.delay')}</dt><dd id="kDelay"></dd></div>
-          <div><dt>${t('kpi.los')}</dt><dd id="kLos"></dd></div>
-          <div><dt>${t('kpi.queue')}</dt><dd id="kQueue"></dd></div>
-          <div><dt>${t('kpi.stops')}</dt><dd id="kStops"></dd></div>
-          <div><dt>${t('kpi.served')}</dt><dd id="kServed"></dd></div>
-        </dl>
-        <p class="chartTitle">${t('chart.title')}</p>
-        <canvas id="chart" role="img" aria-label="${t('chart.alt')}"></canvas>
-        <p class="chartLegend"><span class="swD"></span>${t('kpi.delay')} <span class="swT"></span>${t('chart.target')} (${s3} s)</p>
-      </div>
-    </aside>
-  </main>
-  <div class="result" id="result" role="dialog" aria-modal="true" aria-labelledby="resTitle" hidden>
-    <div class="resultBox">
-      <h2 id="resTitle">${t('result.title')}</h2>
-      <p class="stars" id="resStars" aria-live="polite"></p>
-      <p id="resSummary"></p>
-      <h3>${t('result.whatHappened')}</h3>
-      <p id="resExplain"></p>
-      <p class="help" id="resBest"></p>
-      <button id="again" class="primary">${t('btn.again')}</button>
-    </div>
-  </div>
-  <footer>${t('footer.note')}</footer>`;
-
-  const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
-  const canvas = $<HTMLCanvasElement>('map');
-  const chart = $<HTMLCanvasElement>('chart');
-  const renderer = createRenderer(canvas);
-
-  const fmt = (n: number, d = 1) => n.toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d });
-
-  function updateUi(): void {
-    const m = getMetrics(world);
-    $('cycleOut').textContent = t('controls.seconds', { n: cycle });
-    $('kTime').textContent = `${Math.floor(m.time)} / ${level.duration} s`;
-    $('kDelay').textContent = `${fmt(m.meanDelay)} s`;
-    $('kLos').textContent = m.los;
-    $('kLos').dataset.los = m.los;
-    $('kQueue').textContent = `${m.maxQueue} ${t('kpi.queueUnit')}`;
-    $('kStops').textContent = String(m.stops);
-    $('kServed').textContent = `${m.crossed} / ${m.generated}`;
-    $<HTMLButtonElement>('play').textContent = finished ? t('btn.play') : playing ? t('btn.pause') : world.ticks > 0 ? t('btn.resume') : t('btn.play');
-    $('status').textContent = finished ? t('status.done') : playing ? t('status.running') : t('status.paused');
-    const sig = world.intersection.signals;
-    $('signals').innerHTML = (['N', 'S', 'E', 'W'] as const)
-      .filter((a) => a === 'N' || a === 'E')
-      .map((a) => `<span class="chip ${sig[a]}"><i></i>${a === 'N' ? 'N–S' : 'E–O'}: ${t('signal.' + sig[a])}</span>`)
-      .join('');
-    const b = getBest(level.id, DIFFICULTY);
-    $('bestLine').textContent = b ? t('result.best', { n: b.stars, cycle: b.cycle, delay: fmt(b.delay) }) : '';
-    drawChart(chart, history, level.duration, s3);
+    </header>`;
   }
 
-  function sample(): void {
-    const m = getMetrics(world);
-    if (world.ticks % 50 === 0) history.push([m.time, m.meanDelay]);
+  function bindHeader(): void {
+    root.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
+      b.addEventListener('click', () => {
+        setLocale(b.dataset.lang as Locale);
+        render();
+      }),
+    );
+    root.querySelector('#toMenu')?.addEventListener('click', () => go({ name: 'menu' }));
   }
 
-  function stepOnce(): void {
-    step(world);
-    sample();
-    if (world.time >= level.duration) finish();
+  function go(s: Screen): void {
+    screen = s;
+    render();
+    window.scrollTo(0, 0);
   }
 
-  function finish(): void {
-    if (finished) return;
-    finished = true;
-    playing = false;
-    const m = getMetrics(world);
-    history.push([m.time, m.meanDelay]);
-    const stars = m.meanDelay <= s3 ? 3 : m.meanDelay <= s2 ? 2 : m.meanDelay <= s1 ? 1 : 0;
-    const best = saveBest(level.id, DIFFICULTY, { stars, delay: m.meanDelay, cycle });
-    const served = m.crossed / Math.max(1, m.generated);
-    const kind = served < 0.93 ? 'saturated' : cycle > 90 ? 'long' : 'good';
-    $('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
-    $('resStars').setAttribute('aria-label', t('result.stars', { n: stars }));
-    $('resSummary').textContent = t('result.summary', { cycle, delay: fmt(m.meanDelay), los: m.los });
-    $('resExplain').textContent = t('explain.' + kind);
-    $('resBest').textContent = t('result.best', { n: best.stars, cycle: best.cycle, delay: fmt(best.delay) });
-    $('result').hidden = false;
-    $<HTMLButtonElement>('again').focus();
-    updateUi();
+  function render(): void {
+    cleanup?.();
+    cleanup = null;
+    if (screen.name === 'menu') renderMenu();
+    else {
+      const level = LEVELS.find((l) => l.id === (screen as { id: number }).id)!;
+      cleanup = renderLevel(level);
+    }
   }
 
-  function reset(): void {
-    world = createWorld(level, level.seed, { cycle });
-    history = [[0, 0]];
-    playing = false;
-    finished = false;
-    acc = 0;
-    $('result').hidden = true;
-    renderer.draw(world, 0);
-    updateUi();
+  // ---------- Menú de niveles ----------
+  function renderMenu(): void {
+    const cards = LEVELS.map((l) => {
+      const open = isUnlocked(l);
+      const best = getBest(l.id, DIFFICULTY);
+      const stars = best ? '★'.repeat(best.stars) + '☆'.repeat(3 - best.stars) : '☆☆☆';
+      const label = best ? t('menu.stars', { n: best.stars }) : t('menu.noStars');
+      return `<li>
+        <button class="levelCard" data-level="${l.id}" ${open ? '' : 'disabled'} aria-describedby="d${l.id}">
+          <span class="num">${l.id}</span>
+          <span class="lname">${t(l.i18n + '.name').replace(/^\d+\.\s*/, '')}</span>
+          <span class="lconcept">${t(l.i18n + '.concept')}</span>
+          <span class="lstars" aria-label="${label}">${stars}</span>
+          <span class="lstate" id="d${l.id}">${open ? label : t('menu.locked')}</span>
+        </button>
+      </li>`;
+    }).join('');
+    root.innerHTML = `${header(false)}
+      <main class="menu">
+        <h2>${t('menu.title')}</h2>
+        <p class="menuIntro">${t('menu.intro')}</p>
+        <ol class="levels">${cards}</ol>
+      </main>
+      <footer>${t('footer.note')}</footer>`;
+    bindHeader();
+    root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) =>
+      b.addEventListener('click', () => go({ name: 'level', id: Number(b.dataset.level) })),
+    );
   }
 
-  function frame(now: number): void {
-    const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
-    last = now;
-    if (playing) {
-      acc += dt * speed;
-      let n = 0;
-      while (acc >= DT && n < 200 && playing) {
-        acc -= DT;
-        stepOnce();
-        n++;
+  // ---------- Pantalla de nivel ----------
+  function renderLevel(level: LevelJson): () => void {
+    const thr = level.stars[DIFFICULTY]!;
+    const controlIds = level.controls[DIFFICULTY] ?? [];
+    const plan: Settings = { ...DEFAULT_SETTINGS, ...level.defaults };
+    let speed = 1;
+    let playing = false;
+    let finished = false;
+    let world: World = createWorld(level, level.seeds[0], plan);
+    let history: [number, number][] = [[0, 0]];
+    let acc = 0;
+    let last = 0;
+    let raf = 0;
+    let alive = true;
+
+    const num = (v: number) => fmtNumber(v, Number.isInteger(v) ? 0 : 1);
+    const unitText = (id: string, v: number) => {
+      const u = CONTROLS[id].unit;
+      return u === '%' ? t('unit.pct', { n: num(v) }) : u === 's' ? t('unit.s', { n: num(v) }) : num(v);
+    };
+
+    const controlsHtml = controlIds.map((id) => {
+      const def = CONTROLS[id];
+      const label = t(`control.${id}.label`);
+      const help = `<p class="help" id="h_${id}">${t(`control.${id}.help`)}</p>`;
+      if (def.kind === 'range') {
+        return `<div class="ctl">
+          <label class="field" for="c_${id}"><span>${label}</span><output id="o_${id}" for="c_${id}"></output></label>
+          <input id="c_${id}" type="range" min="${def.min}" max="${def.max}" step="${def.step}" value="${plan[id as keyof Settings]}" aria-describedby="h_${id}" />
+          ${help}</div>`;
       }
+      const opts = (def.options ?? []).map(
+        (o) => `<button data-ctl="${id}" data-val="${o}" aria-pressed="${plan[id as keyof Settings] === o}">${t(`control.${id}.opt${o}`)}</button>`,
+      ).join('');
+      return `<div class="ctl" role="group" aria-labelledby="l_${id}">
+        <span class="field" id="l_${id}">${label}</span><div class="row">${opts}</div>${help}</div>`;
+    }).join('');
+
+    root.innerHTML = `${header(true)}
+    <main class="layout">
+      <section class="mapcard">
+        <canvas id="map" role="img" aria-label="${t('map.alt')}"></canvas>
+        <div class="legend" id="signals"></div>
+      </section>
+      <aside class="panel">
+        <div class="card">
+          <p class="eyebrow">${t('level.chapter')} · ${t('level.difficulty')}</p>
+          <h2>${t(level.i18n + '.name')}</h2>
+          <p>${t(level.i18n + '.intro')}</p>
+          <p class="goal">${t(level.i18n + '.goal', { s3: num(thr[0]) })}</p>
+          <p class="help" id="bestLine"></p>
+        </div>
+        <div class="card">
+          <h3>${t('controls.title')}</h3>
+          ${controlsHtml}
+          <p class="help">${t('controls.fixedNote')}</p>
+          <div class="row">
+            <button id="play" class="primary"></button>
+            <button id="reset">${t('btn.reset')}</button>
+            <button id="finish">${t('btn.finish')}</button>
+          </div>
+          <div class="row speed" role="group" aria-label="${t('speed.label')}">
+            <span class="lbl">${t('speed.label')}</span>
+            <button data-speed="1" aria-pressed="true">×1</button>
+            <button data-speed="2" aria-pressed="false">×2</button>
+            <button data-speed="4" aria-pressed="false">×4</button>
+          </div>
+          <p class="status" id="status" role="status"></p>
+        </div>
+        <div class="card dark">
+          <h3>${t('kpi.title')}</h3>
+          <dl class="kpis">
+            <div><dt>${t('kpi.time')}</dt><dd id="kTime"></dd></div>
+            <div><dt>${t('kpi.delay')}</dt><dd id="kDelay"></dd></div>
+            <div><dt>${t('kpi.los')}</dt><dd id="kLos"></dd></div>
+            <div><dt>${t('kpi.queue')}</dt><dd id="kQueue"></dd></div>
+            <div><dt>${t('kpi.stops')}</dt><dd id="kStops"></dd></div>
+            <div><dt>${t('kpi.served')}</dt><dd id="kServed"></dd></div>
+            <div class="wide" id="riskBox"><dt>${t('kpi.risk')}</dt><dd id="kRisk"></dd></div>
+          </dl>
+          <p class="chartTitle">${t('chart.title')}</p>
+          <canvas id="chart" role="img" aria-label="${t('chart.alt')}"></canvas>
+          <p class="chartLegend"><span class="swD"></span>${t('kpi.delay')} <span class="swT"></span>${t('chart.target')} (${num(thr[0])} s)</p>
+        </div>
+      </aside>
+    </main>
+    <div class="result" id="result" role="dialog" aria-modal="true" aria-labelledby="resTitle" hidden>
+      <div class="resultBox">
+        <h2 id="resTitle">${t('result.title')}</h2>
+        <p class="stars" id="resStars" aria-live="polite"></p>
+        <p id="resSummary"></p>
+        <p id="resRisk" class="riskText"></p>
+        <h3>${t('result.whatHappened')}</h3>
+        <p id="resExplain"></p>
+        <p class="help" id="resBest"></p>
+        <p class="help">${t('result.note')}</p>
+        <div class="row">
+          <button id="next" class="primary">${t('btn.next')}</button>
+          <button id="again">${t('btn.again')}</button>
+          <button id="menu">${t('btn.menu')}</button>
+        </div>
+      </div>
+    </div>
+    <footer>${t('footer.note')}</footer>`;
+    bindHeader();
+
+    const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
+    const renderer = createRenderer($<HTMLCanvasElement>('map'));
+    const chart = $<HTMLCanvasElement>('chart');
+    const phaseName = (i: number) => t(i === 0 ? 'phase.ns' : 'phase.ew');
+
+    function updateUi(): void {
+      const m = getMetrics(world);
+      for (const id of controlIds) {
+        const out = root.querySelector<HTMLOutputElement>('#o_' + id);
+        if (out) out.textContent = unitText(id, plan[id as keyof Settings] as number);
+      }
+      $('kTime').textContent = `${Math.floor(m.time)} / ${level.duration} s`;
+      $('kDelay').textContent = `${fmtNumber(m.meanDelay)} s`;
+      $('kLos').textContent = m.los;
+      $('kLos').dataset.los = m.los;
+      $('kQueue').textContent = `${m.maxQueue} ${t('kpi.queueUnit')}`;
+      $('kStops').textContent = String(m.stops);
+      $('kServed').textContent = `${m.crossed} / ${m.generated}`;
+      $('kRisk').textContent = String(m.conflicts);
+      $('riskBox').classList.toggle('bad', m.conflicts > 0);
+      $<HTMLButtonElement>('play').textContent =
+        finished ? t('btn.play') : playing ? t('btn.pause') : world.ticks > 0 ? t('btn.resume') : t('btn.play');
+      $('status').textContent = finished ? t('status.done') : playing ? t('status.running') : t('status.paused');
+      const sig = world.intersection.signals;
+      $('signals').innerHTML = [0, 1]
+        .map((i) => {
+          const a = level.phases[i][0];
+          return `<span class="chip ${sig[a]}"><i></i>${phaseName(i)}: ${t('signal.' + sig[a])}</span>`;
+        })
+        .join('');
+      const b = getBest(level.id, DIFFICULTY);
+      $('bestLine').textContent = b ? t('result.best', { n: b.stars, delay: fmtNumber(b.delay) }) : '';
+      drawChart(chart, history, level.duration, thr[0]);
+    }
+
+    function stepOnce(): void {
+      step(world);
+      if (world.ticks % 50 === 0) history.push([world.time, getMetrics(world).meanDelay]);
+      if (world.time >= level.duration) finish();
+    }
+
+    function finish(): void {
+      if (finished) return;
+      finished = true;
+      playing = false;
+      history.push([world.time, getMetrics(world).meanDelay]);
+      const ev = evaluate(level, plan);
+      const stars = starsFor(thr, ev.meanDelay, ev.conflicts);
+      const best = saveBest(level.id, DIFFICULTY, { stars, delay: ev.meanDelay });
+      const key = pickExplain(level.explain, {
+        ...(plan as unknown as Record<string, number>),
+        stars, served: ev.served, delay: ev.meanDelay, conflicts: ev.conflicts,
+      });
+      $('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      $('resStars').setAttribute('aria-label', t('result.stars', { n: stars }));
+      $('resSummary').textContent = t('result.summary', { runs: level.seeds.length, delay: fmtNumber(ev.meanDelay), los: ev.los });
+      $('resRisk').textContent = ev.conflicts > 0 ? t('result.risk', { n: ev.conflicts }) : '';
+      $('resExplain').textContent = t(key);
+      $('resBest').textContent = t('result.best', { n: best.stars, delay: fmtNumber(best.delay) });
+      const next = LEVELS.find((l) => l.id === level.id + 1);
+      const canNext = stars >= 1 && !!next;
+      $<HTMLButtonElement>('next').hidden = !canNext;
+      $('result').hidden = false;
+      $<HTMLButtonElement>(canNext ? 'next' : 'again').focus();
       updateUi();
     }
-    renderer.draw(world, playing ? Math.min(acc / DT, 1) : 1);
-    requestAnimationFrame(frame);
-  }
 
-  $<HTMLInputElement>('cycle').addEventListener('input', (e) => {
-    cycle = Number((e.target as HTMLInputElement).value);
-    reset();
-  });
-  $('play').addEventListener('click', () => {
-    if (finished) reset();
-    playing = !playing;
-    updateUi();
-  });
-  $('reset').addEventListener('click', reset);
-  $('again').addEventListener('click', () => {
-    reset();
-    $('cycle').focus();
-  });
-  $('finish').addEventListener('click', () => {
-    if (finished) reset();
-    while (!finished) stepOnce();
-  });
-  root.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
-    b.addEventListener('click', () => {
-      speed = Number(b.dataset.speed);
-      root.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-    }),
-  );
-  window.addEventListener('resize', () => {
+    function reset(): void {
+      world = createWorld(level, level.seeds[0], plan);
+      history = [[0, 0]];
+      playing = false;
+      finished = false;
+      acc = 0;
+      $('result').hidden = true;
+      renderer.draw(world, 0);
+      updateUi();
+    }
+
+    function frame(now: number): void {
+      if (!alive) return;
+      const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
+      last = now;
+      if (playing) {
+        acc += dt * speed;
+        let n = 0;
+        while (acc >= DT && n < 200 && playing) {
+          acc -= DT;
+          stepOnce();
+          n++;
+        }
+        updateUi();
+      }
+      renderer.draw(world, playing ? Math.min(acc / DT, 1) : 1);
+      raf = requestAnimationFrame(frame);
+    }
+
+    root.querySelectorAll<HTMLInputElement>('input[type=range]').forEach((inp) =>
+      inp.addEventListener('input', () => {
+        (plan as unknown as Record<string, number>)[inp.id.slice(2)] = Number(inp.value);
+        reset();
+      }),
+    );
+    root.querySelectorAll<HTMLButtonElement>('[data-ctl]').forEach((b) =>
+      b.addEventListener('click', () => {
+        (plan as unknown as Record<string, number>)[b.dataset.ctl!] = Number(b.dataset.val);
+        root.querySelectorAll<HTMLButtonElement>(`[data-ctl="${b.dataset.ctl}"]`).forEach((o) =>
+          o.setAttribute('aria-pressed', String(o === b)),
+        );
+        reset();
+      }),
+    );
+    $('play').addEventListener('click', () => {
+      if (finished) reset();
+      playing = !playing;
+      updateUi();
+    });
+    $('reset').addEventListener('click', reset);
+    $('again').addEventListener('click', () => {
+      reset();
+      root.querySelector<HTMLElement>('input[type=range], [data-ctl]')?.focus();
+    });
+    $('next').addEventListener('click', () => go({ name: 'level', id: level.id + 1 }));
+    $('menu').addEventListener('click', () => go({ name: 'menu' }));
+    $('finish').addEventListener('click', () => {
+      if (finished) reset();
+      while (!finished) stepOnce();
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
+      b.addEventListener('click', () => {
+        speed = Number(b.dataset.speed);
+        root.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      }),
+    );
+    const onResize = () => {
+      renderer.resize();
+      updateUi();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !$('result').hidden) $('again').click();
+    };
+    window.addEventListener('resize', onResize);
+    document.addEventListener('keydown', onKey);
+
     renderer.resize();
     updateUi();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('result').hidden) $('again').click();
-  });
+    raf = requestAnimationFrame(frame);
 
-  renderer.resize();
-  updateUi();
-  requestAnimationFrame(frame);
-  // Utilidades para probar en el navegador: ?auto=N arranca a ×N; ?t=S adelanta S segundos simulados.
-  const params = new URLSearchParams(location.search);
-  const skip = Number(params.get('t')) || 0;
-  for (let i = 0; i < skip / DT && !finished; i++) stepOnce();
-  if (skip) {
-    renderer.draw(world, 1);
-    updateUi();
+    // Utilidades para probar en el navegador: ?auto=N arranca a ×N; ?t=S adelanta S segundos simulados.
+    const skip = Number(params.get('t')) || 0;
+    for (let i = 0; i < skip / DT && !finished; i++) stepOnce();
+    if (skip) {
+      renderer.draw(world, 1);
+      updateUi();
+    }
+    if (params.get('auto')) {
+      playing = true;
+      speed = Number(params.get('auto')) || 1;
+    }
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('keydown', onKey);
+    };
   }
-  if (params.get('auto')) {
-    playing = true;
-    speed = Number(params.get('auto')) || 1;
-  }
+
+  render();
 }

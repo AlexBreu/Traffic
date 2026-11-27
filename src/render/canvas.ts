@@ -1,4 +1,4 @@
-import { APPROACHES, type Approach, type Signal, type Vehicle, type World } from '../sim';
+import { APPROACHES, DETECTOR_ZONE, zoneOccupied, type Approach, type Signal, type Vehicle, type World } from '../sim';
 
 /** Radio de mundo visible alrededor del cruce (m). */
 const VIEW = 80;
@@ -184,10 +184,31 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     g.restore();
   }
 
+  /** Zona de detección (lazo o cámara) de las ramas, visible con el control actuado. */
+  function drawDetectors(world: World) {
+    const zone = DETECTOR_ZONE[world.settings.detector === 0 ? 0 : 1];
+    for (const a of APPROACHES) {
+      const d = DIR[a], r = RIGHT[a];
+      const along = -BOX_HALF - zone / 2;
+      const x = c() + (d[0] * along + r[0] * laneOff) * px;
+      const y = c() + (d[1] * along + r[1] * laneOff) * px;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(d[1], d[0]));
+      ctx.fillStyle = zoneOccupied(world, [a], zone) ? 'rgba(47,179,68,.55)' : 'rgba(90,169,255,.28)';
+      ctx.strokeStyle = 'rgba(255,255,255,.7)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-zone * px / 2, -1.7 * px, zone * px, 3.4 * px);
+      ctx.strokeRect(-zone * px / 2, -1.7 * px, zone * px, 3.4 * px);
+      ctx.restore();
+    }
+  }
+
   function draw(world: World, alpha: number) {
     if (!bg) resize();
     ctx.clearRect(0, 0, size, size);
     ctx.drawImage(bg!, 0, 0);
+    if (world.settings.mode === 1) drawDetectors(world);
     for (const a of APPROACHES) for (const v of world.lanes[a]) drawVehicle(v, alpha, ctx);
     for (const a of APPROACHES) drawSignalHead(a, world.intersection.signals[a], ctx);
   }

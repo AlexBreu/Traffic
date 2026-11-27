@@ -1,0 +1,59 @@
+{
+  "id": 5,
+  "i18n": "level5",
+  "concept": "actuated",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 600,
+    "S": 600,
+    "E": 120,
+    "W": 120
+  },
+  "defaults": {
+    "mode": 0
+  },
+  "controls": {
+    "hobbie": [
+      "mode"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      13,
+      17,
+      40
+    ]
+  },
+  "explain": [
+    {
+      "when": "mode==0",
+      "key": "level5.explain.fixed"
+    },
+    {
+      "key": "level5.explain.good"
+    }
+  ]
+}

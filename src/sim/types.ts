@@ -3,33 +3,74 @@ export const APPROACHES: readonly Approach[] = ['N', 'E', 'S', 'W'];
 export type Signal = 'green' | 'yellow' | 'red';
 export type SignalCommands = Record<Approach, Signal>;
 
-/** Eje al que pertenece cada rama: N-S y E-O no pueden tener verde a la vez. */
-export const AXIS: Record<Approach, 0 | 1> = { N: 0, S: 0, E: 1, W: 1 };
+export type Difficulty = 'hobbie' | 'entusiasta' | 'profesional';
+
+export interface Period {
+  /** Fin del periodo (s). El último periodo se extiende hasta el final de la corrida. */
+  until: number;
+  demand: Record<Approach, number>;
+}
 
 export interface LevelJson {
   id: number;
-  /** Clave de texto en i18n (levelN.*). */
+  /** Prefijo de textos en i18n (levelN.*). */
   i18n: string;
   concept: string;
   intersection: 'cross4';
   /** Duración de la corrida, en segundos simulados. */
   duration: number;
+  /** Semillas fijas del reto: el puntaje es el promedio de estas corridas. */
+  seeds: number[];
   geometry: { approach: number; box: number; exit: number };
-  /** Flujo de llegada por rama, veh/h. */
+  /** Grupos de ramas que reciben verde juntas, una fila por fase. */
+  phases: Approach[][];
+  /** Flujo de llegada por rama, veh/h (si no hay `periods`). */
   demand: Record<Approach, number>;
-  signal: { yellow: number; allRed: number };
-  default: { cycle: number };
-  controls: Record<string, string[]>;
+  /** Demanda por periodos (hora pico). Si existe, sustituye a `demand`. */
+  periods?: Period[];
+  /** Valores iniciales de la configuración para este nivel. */
+  defaults: Partial<Settings>;
+  /** Controles que ve el jugador, por dificultad. */
+  controls: Partial<Record<Difficulty, string[]>>;
   /** Umbrales de demora media (s) para 3, 2 y 1 estrellas, por dificultad. */
-  stars: Record<string, number[]>;
-  /** Semilla fija del reto: mismos datos, mismo resultado. */
-  seed: number;
+  stars: Partial<Record<Difficulty, number[]>>;
+  /** Reglas para el texto "¿Qué pasó?": la primera que se cumple gana. */
+  explain: { when?: string; key: string }[];
 }
 
+/** Todo lo que el jugador puede configurar. Los controles ocultos conservan su valor por defecto. */
 export interface Settings {
-  /** Ciclo del plan de tiempo fijo, en segundos. */
   cycle: number;
+  /** % del verde efectivo para el eje N-S (reparto de verdes). */
+  split: number;
+  /** Reparto por periodo (hora pico). */
+  split1: number;
+  split2: number;
+  yellow: number;
+  allRed: number;
+  /** 0 = tiempo fijo, 1 = actuado. */
+  mode: number;
+  /** 0 = lazo (corto), 1 = cámara (largo). */
+  detector: number;
+  minGreen: number;
+  maxGreen: number;
+  /** Extensión de verde por cada detección (s). */
+  extension: number;
 }
+
+export const DEFAULT_SETTINGS: Settings = {
+  cycle: 60,
+  split: 50,
+  split1: 50,
+  split2: 50,
+  yellow: 3.5,
+  allRed: 1,
+  mode: 0,
+  detector: 1,
+  minGreen: 8,
+  maxGreen: 40,
+  extension: 3,
+};
 
 export interface Vehicle {
   id: number;
@@ -51,6 +92,8 @@ export interface Intersection {
   id: string;
   signals: SignalCommands;
   controller: Controller;
+  /** Estado del controlador: vive en el mundo, como el RNG. */
+  state: Record<string, number>;
 }
 
 export interface Controller {
@@ -65,6 +108,8 @@ export interface Stats {
   sumDelayCrossed: number;
   stops: number;
   maxQueue: number;
+  /** Eventos de riesgo: cruces en rojo y coincidencias de fases distintas dentro de la caja. */
+  conflicts: number;
 }
 
 export interface World {
@@ -80,6 +125,8 @@ export interface World {
   lanes: Record<Approach, Vehicle[]>;
   intersection: Intersection;
   stats: Stats;
+  /** Hay vehículos de fases distintas en la caja ahora mismo. */
+  inConflict: boolean;
 }
 
 export interface Metrics {
@@ -91,6 +138,7 @@ export interface Metrics {
   stops: number;
   crossed: number;
   generated: number;
+  conflicts: number;
   los: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
   throughputPerHour: number;
 }

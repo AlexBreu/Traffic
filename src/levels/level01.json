@@ -4,11 +4,68 @@
   "concept": "fixed_time",
   "intersection": "cross4",
   "duration": 900,
-  "seed": 1,
-  "geometry": { "approach": 150, "box": 12, "exit": 80 },
-  "demand": { "N": 550, "E": 550, "S": 550, "W": 550 },
-  "signal": { "yellow": 3, "allRed": 1 },
-  "default": { "cycle": 60 },
-  "controls": { "hobbie": ["cycle"] },
-  "stars": { "hobbie": [26, 40, 90] }
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 550,
+    "E": 550,
+    "S": 550,
+    "W": 550
+  },
+  "defaults": {
+    "cycle": 20
+  },
+  "controls": {
+    "hobbie": [
+      "cycle"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      26.5,
+      40,
+      80
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level1.explain.good"
+    },
+    {
+      "when": "served<0.93",
+      "key": "level1.explain.saturated"
+    },
+    {
+      "when": "cycle<48",
+      "key": "level1.explain.short"
+    },
+    {
+      "when": "cycle>90",
+      "key": "level1.explain.long"
+    },
+    {
+      "key": "level1.explain.good"
+    }
+  ]
 }

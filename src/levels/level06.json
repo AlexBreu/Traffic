@@ -1,0 +1,64 @@
+{
+  "id": 6,
+  "i18n": "level6",
+  "concept": "min_max_green",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 700,
+    "S": 700,
+    "E": 500,
+    "W": 500
+  },
+  "defaults": {
+    "mode": 1,
+    "maxGreen": 15
+  },
+  "controls": {
+    "hobbie": [
+      "maxGreen"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      29,
+      37,
+      70
+    ]
+  },
+  "explain": [
+    {
+      "when": "maxGreen<28",
+      "key": "level6.explain.short"
+    },
+    {
+      "when": "maxGreen>=40",
+      "key": "level6.explain.long"
+    },
+    {
+      "key": "level6.explain.good"
+    }
+  ]
+}

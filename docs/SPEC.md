@@ -153,8 +153,8 @@ Tiempo fijo · actuado (detectores) · adaptativo local · prioridad a ambulanci
 
 - **Repo:** `AlexBreu/Traffic`, público.
 - **Licencia:** MIT. El código es abierto.
-- **Hosting:** GitHub Pages, publicado con una GitHub Action (`.github/workflows/pages.yml`). El resto de opciones (Neocities, servidor propio, dominio) quedan abiertas para M8.
-- **Idiomas:** solo `es` por ahora.
+- **Hosting:** GitHub Pages, publicado con una GitHub Action (`.github/workflows/pages.yml`). Decidido por ahora; dominio propio queda para M8.
+- **Idiomas:** `es` y `nl` (neerlandés). `en` queda para M8. La traducción al neerlandés la hizo Claude con terminología de tránsito (geeltijd, groentijd, verliestijd, voertuigafhankelijke regeling) y **necesita revisión de un hablante nativo**.
 
 ### Ambigüedades anotadas (no se adivinó, se tomó la opción mínima)
 
@@ -162,7 +162,11 @@ Tiempo fijo · actuado (detectores) · adaptativo local · prioridad a ambulanci
 - **Reparto de verdes en el nivel 1:** el SPEC lo enseña en el nivel 2, así que el nivel 1 usa reparto igual.
 - **Parada:** la maqueta cuenta una parada por vehículo (a quien tuvo que detenerse antes de la línea), no cada arranque y frenado dentro de la cola.
 - **Demora media:** incluye a los vehículos que siguen esperando al terminar la corrida, para que un ciclo saturado no parezca bueno por haber atendido a pocos.
-- **Demanda y umbrales del nivel 1:** 550 veh/h por rama, corrida de 900 s, semilla 1, estrellas a 26 / 40 / 90 s de demora media. Son datos **de ejemplo** de un cruce genérico (no de una ciudad real), calibrados con `npm run calibrar`.
+- **Demanda y umbrales de los niveles:** todos son datos **de ejemplo** de un cruce genérico (no de una ciudad real). Cada nivel guarda su demanda y sus umbrales de estrellas en su JSON, calibrados con `npm run barrido -- <nivel>`. Regla: si un barrido no muestra un óptimo interior claro, se cambia la **demanda**, no los umbrales.
+- **Puntaje:** promedio de **5 corridas con semillas fijas** (1 a 5), no de una sola; la semilla 1 es la que se ve en el mapa. Con una sola semilla el ruido era tan grande como el efecto que se enseña.
+- **Seguridad en el puntaje:** un *evento de riesgo* es cruzar la línea con el semáforo en rojo o coincidir vehículos de fases distintas dentro de la caja. Cualquiera limita el nivel a 1 estrella.
+- **Amarillo (nivel 3):** el conductor decide frenar o pasar con 1 s de percepción-reacción y 3,05 m/s² (criterio de ITE). Con eso el amarillo seguro sale ≈ 3,3 s a 50 km/h, como en la fórmula real. Este cambio movió a propósito el valor dorado del test.
+- **Dificultades:** el JSON de cada nivel ya admite `controls` y `stars` por dificultad, pero solo **Hobbie** es jugable (seis niveles). Entusiasta y Profesional llegan después; Profesional necesita reconciliar Webster (L = 8 s da ≈ 44 s) con el óptimo medido en la simulación (60–80 s) antes de mostrar esa comparación.
 - **Modelo de seguimiento:** IDM con parámetros por defecto razonables (`src/sim/world.ts`, objeto `CAR`); el flujo de saturación resulta cercano a 1800 veh/h/carril (hay prueba).
 - **Un solo carril por rama y solo movimientos de frente** en M1/M2; giros llegan con los tipos de cruce (M5).
 
@@ -170,7 +174,7 @@ Tiempo fijo · actuado (detectores) · adaptativo local · prioridad a ambulanci
 
 - **Prioridades:** que se sienta juego, profundidad técnica y pulido visual (en ese orden de reparto, las tres).
 - **Estilo:** mezcla por dificultad. Hobbie colorido y simple; Profesional con capas técnicas (diagramas espacio-tiempo, mapas de calor) sobre el mismo mapa.
-- **Carriles:** varios carriles, con carriles exclusivos de vuelta, cambios de carril y bahías. Implica que `sim/` se modele como **red de enlaces y carriles** y no como ramas fijas.
+- **Carriles:** varios carriles, con carriles exclusivos de vuelta, cambios de carril y bahías. Implica que `sim/` se modele como **red de enlaces y carriles** y no como ramas fijas. **Estado:** en la etapa 1 solo se hizo la parte barata (fases como datos del nivel en `level.phases`, estado del controlador dentro del mundo, ramas direccionadas por id). La geometría multicarril y las vueltas se modelan en la etapa 2, con requisitos concretos; hacerlo antes habría sido diseñar a ciegas.
 - **Público:** jugadores sueltos **y** aulas (retos con semilla, informe exportable).
 - **Gancho:** historia de ingeniero (cada capítulo es un problema con nombre), presupuesto y mejoras (se gastan estrellas/dinero en detectores, cámaras, carriles, prioridad), e imprevistos en vivo (ambulancia, falla, choque, evento).
 - **Audio:** efectos y música suave, con botón de silencio y sin autoplay.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createWorld, getMetrics, inBox, runFor, step, AXIS, DT, type LevelJson } from '../src/sim';
+import { createWorld, evaluate, getMetrics, inBox, phaseIndex, runFor, step, DT, type LevelJson } from '../src/sim';
 import { LEVELS } from '../src/levels';
 
 const level = LEVELS[0];
@@ -38,7 +38,7 @@ describe('seguridad del cruce', () => {
     const w = createWorld(level, 2, { cycle });
     for (let i = 0; i < 9000; i++) {
       step(w);
-      const axes = new Set(inBox(w).map((v) => AXIS[v.approach]));
+      const axes = new Set(inBox(w).map((v) => phaseIndex(level, v.approach)));
       expect(axes.size).toBeLessThanOrEqual(1);
     }
   });
@@ -85,19 +85,19 @@ describe('calibración del modelo', () => {
     expect(d(60)).toBeLessThan(d(120) + 8);
     expect(d(80)).toBeLessThan(d(24));
   });
-  it('LOS y umbrales de estrellas del nivel 1 son coherentes', () => {
-    const [s3, s2, s1] = level.stars.hobbie;
+  it('umbrales de estrellas del nivel 1 coherentes (promedio de semillas fijas)', () => {
+    const [s3, s2, s1] = level.stars.hobbie!;
     expect(s3).toBeLessThan(s2);
     expect(s2).toBeLessThan(s1);
-    expect(getMetrics(run(level.seed, 80)).meanDelay).toBeLessThanOrEqual(s3);
-    expect(getMetrics(run(level.seed, 16)).meanDelay).toBeGreaterThan(s1);
+    expect(evaluate(level, { cycle: 80 }).meanDelay).toBeLessThanOrEqual(s3);
+    expect(evaluate(level, { cycle: 16 }).meanDelay).toBeGreaterThan(s1);
   });
 });
 
-describe('valor dorado (no debe cambiar al refactorizar sim/)', () => {
+describe('valor dorado (cambió a propósito el 2026-11-27: tiempo de reacción 1 s, frenado ITE 3,05 m/s², amarillo 3,5 s; no debe cambiar al refactorizar)', () => {
   it('nivel 1, semilla 1, ciclo 60', () => {
     const w = createWorld(level, 1, { cycle: 60 });
     runFor(w, level.duration);
-    expect(getMetrics(w).meanDelay).toBe(26.254289200757544);
+    expect(getMetrics(w).meanDelay).toBe(21.71088167453377);
   });
 });

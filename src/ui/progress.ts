@@ -4,7 +4,8 @@ const KEY = 'traffic.progress.v1';
 export interface Best {
   stars: number;
   delay: number;
-  cycle: number;
+  /** Solo en resultados guardados con la maqueta del nivel 1. */
+  cycle?: number;
 }
 type Store = Record<string, Best>;
 

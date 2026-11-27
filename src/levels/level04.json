@@ -1,0 +1,84 @@
+{
+  "id": 4,
+  "i18n": "level4",
+  "concept": "peak",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 800,
+    "S": 800,
+    "E": 250,
+    "W": 250
+  },
+  "defaults": {
+    "cycle": 60
+  },
+  "controls": {
+    "hobbie": [
+      "split1",
+      "split2"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      25,
+      40,
+      100
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level4.explain.good"
+    },
+    {
+      "when": "split1<=55 and split2>=45",
+      "key": "level4.explain.flat"
+    },
+    {
+      "key": "level4.explain.partial"
+    }
+  ],
+  "periods": [
+    {
+      "until": 450,
+      "demand": {
+        "N": 800,
+        "S": 800,
+        "E": 250,
+        "W": 250
+      }
+    },
+    {
+      "until": 900,
+      "demand": {
+        "N": 250,
+        "S": 250,
+        "E": 800,
+        "W": 800
+      }
+    }
+  ]
+}
