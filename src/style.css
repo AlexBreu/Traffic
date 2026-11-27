@@ -91,3 +91,20 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 
 .riskText { color: #a4161a; font-weight: 600; }
 .resultBox .row { margin-top: 6px; }
 [hidden] { display: none !important; }
+
+/* Panel del actuado */
+.act { margin-top: 0; }
+.act.off .meter, .act.off .calls { display: none; }
+.actState { font-weight: 600; min-height: 3em; }
+.meter { display: grid; grid-template-columns: 11em 1fr 4.5em; gap: 8px; align-items: center; margin: 6px 0 14px; font-size: .9rem; }
+.meter .lbl { color: var(--muted); }
+.meter output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.track { position: relative; height: 16px; background: #e4e8f0; border-radius: 8px; }
+.track i { position: absolute; left: 0; top: 0; bottom: 0; background: #2fb344; border-radius: 8px; width: 0; transition: width .1s linear; }
+.track i.gap { background: #f08c00; }
+.track .mk { position: absolute; top: 18px; transform: translateX(-50%); font-size: .7rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.track .mk::before { content: ''; position: absolute; left: 50%; top: -20px; width: 2px; height: 16px; background: #1b2233; }
+.calls { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .9rem; }
+.compare { font-weight: 600; color: var(--accent); }
+@media (max-width: 520px) { .meter { grid-template-columns: 1fr 4.5em; } .meter .lbl { grid-column: 1 / -1; } }
+.leftCol { display: grid; gap: 14px; align-content: start; min-width: 0; }

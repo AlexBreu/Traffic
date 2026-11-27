@@ -34,6 +34,8 @@ export interface LevelJson {
   controls: Partial<Record<Difficulty, string[]>>;
   /** Umbrales de demora media (s) para 3, 2 y 1 estrellas, por dificultad. */
   stars: Partial<Record<Difficulty, number[]>>;
+  /** Nivel de demostración: enseña un mecanismo y prepara el siguiente nivel. */
+  explainer?: boolean;
   /** Reglas para el texto "¿Qué pasó?": la primera que se cumple gana. */
   explain: { when?: string; key: string }[];
 }

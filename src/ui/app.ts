@@ -2,7 +2,7 @@ import { fmtNumber, getLocale, initLocale, LOCALES, setLocale, t, type Locale } 
 import { CONTROLS, LEVELS } from '../levels';
 import { createRenderer } from '../render/canvas';
 import {
-  createWorld, DEFAULT_SETTINGS, evaluate, getMetrics, starsFor, step, DT,
+  createWorld, DEFAULT_SETTINGS, DETECTOR_ZONE, evaluate, getMetrics, starsFor, step, zoneOccupied, DT,
   type LevelJson, type Settings, type World,
 } from '../sim';
 import { drawChart } from './chart';
@@ -117,6 +117,18 @@ export function mountApp(root: HTMLElement): void {
       return u === '%' ? t('unit.pct', { n: num(v) }) : u === 's' ? t('unit.s', { n: num(v) }) : num(v);
     };
 
+    function actuatedPanel(): string {
+      const mk = (cls: string) => `<b class="mk ${cls}" id="mk_${cls}"></b>`;
+      return `<section class="card act" id="actCard" aria-label="${t('act.title')}">
+        <h3>${t('act.title')}</h3>
+        <p class="actState" id="actState" role="status"></p>
+        <div class="meter"><span class="lbl">${t('act.green')}</span><div class="track"><i id="mGreen"></i>${mk('min')}${mk('max')}</div><output id="mGreenT"></output></div>
+        <div class="meter"><span class="lbl">${t('act.gap')}</span><div class="track"><i id="mGap" class="gap"></i>${mk('ext')}</div><output id="mGapT"></output></div>
+        <ul class="calls"><li id="callA"></li><li id="callB"></li></ul>
+        <p class="help">${t('act.steps')}</p>
+      </section>`;
+    }
+
     const controlsHtml = controlIds.map((id) => {
       const def = CONTROLS[id];
       const label = t(`control.${id}.label`);
@@ -136,10 +148,13 @@ export function mountApp(root: HTMLElement): void {
 
     root.innerHTML = `${header(true)}
     <main class="layout">
-      <section class="mapcard">
-        <canvas id="map" role="img" aria-label="${t('map.alt')}"></canvas>
-        <div class="legend" id="signals"></div>
-      </section>
+      <div class="leftCol">
+        <section class="mapcard">
+          <canvas id="map" role="img" aria-label="${t('map.alt')}"></canvas>
+          <div class="legend" id="signals"></div>
+        </section>
+        ${level.defaults.mode === 1 || controlIds.includes('mode') ? actuatedPanel() : ''}
+      </div>
       <aside class="panel">
         <div class="card">
           <p class="eyebrow">${t('level.chapter')} · ${t('level.difficulty')}</p>
@@ -188,6 +203,7 @@ export function mountApp(root: HTMLElement): void {
         <p class="stars" id="resStars" aria-live="polite"></p>
         <p id="resSummary"></p>
         <p id="resRisk" class="riskText"></p>
+        <p id="resCompare" class="compare"></p>
         <h3>${t('result.whatHappened')}</h3>
         <p id="resExplain"></p>
         <p class="help" id="resBest"></p>
@@ -232,9 +248,52 @@ export function mountApp(root: HTMLElement): void {
           return `<span class="chip ${sig[a]}"><i></i>${phaseName(i)}: ${t('signal.' + sig[a])}</span>`;
         })
         .join('');
+      updateActuated();
       const b = getBest(level.id, DIFFICULTY);
       $('bestLine').textContent = b ? t('result.best', { n: b.stars, delay: fmtNumber(b.delay) }) : '';
       drawChart(chart, history, level.duration, thr[0]);
+    }
+
+    function updateActuated(): void {
+      const card = root.querySelector<HTMLElement>('#actCard');
+      if (!card) return;
+      const s = world.settings;
+      const st = world.intersection.state;
+      const on = s.mode === 1;
+      card.classList.toggle('off', !on);
+      if (!on) {
+        $('actState').textContent = t('act.fixed');
+        return;
+      }
+      const zone = DETECTOR_ZONE[s.detector === 0 ? 0 : 1];
+      const active = level.phases[st.phase];
+      const other = level.phases[1 - st.phase];
+      const callOther = zoneOccupied(world, other, zone);
+      let text: string;
+      if (st.sub === 1) text = t('act.state.yellow');
+      else if (st.sub === 2) text = t('act.state.allred');
+      else if (st.timer < s.minGreen) text = t('act.state.min', { s: fmtNumber(s.minGreen - st.timer, 0) });
+      else if (!callOther) text = t('act.state.hold');
+      else if (st.timer >= s.maxGreen) text = t('act.state.max');
+      else text = t('act.state.ext', { g: fmtNumber(st.gap), e: fmtNumber(s.extension, 0) });
+      $('actState').textContent = `${t('act.active', { phase: phaseName(st.phase) })}. ${text}`;
+      const g = st.sub === 0 ? st.timer : 0;
+      const bar = (id: string, v: number, max: number) => ((root.querySelector<HTMLElement>('#' + id)!.style.width = `${Math.min(100, (v / max) * 100)}%`));
+      const scale = s.maxGreen * 1.15;
+      bar('mGreen', g, scale);
+      bar('mGap', st.sub === 0 ? st.gap : 0, s.extension * 1.6);
+      const at = (id: string, pct: number, label: string) => {
+        const el = root.querySelector<HTMLElement>('#' + id)!;
+        el.style.left = `${pct}%`;
+        el.textContent = label;
+      };
+      at('mk_min', (s.minGreen / scale) * 100, `${t('act.min')} ${fmtNumber(s.minGreen, 0)}`);
+      at('mk_max', (s.maxGreen / scale) * 100, `${t('act.max')} ${fmtNumber(s.maxGreen, 0)}`);
+      at('mk_ext', (s.extension / (s.extension * 1.6)) * 100, `${fmtNumber(s.extension, 0)} s`);
+      $('mGreenT').textContent = `${fmtNumber(g)} s`;
+      $('mGapT').textContent = `${fmtNumber(st.sub === 0 ? st.gap : 0)} s`;
+      $('callA').textContent = `${t('act.call', { phase: phaseName(1 - st.phase) })}: ${callOther ? t('act.callYes') : t('act.callNo')}`;
+      $('callB').textContent = `${t('act.call', { phase: phaseName(st.phase) })}: ${zoneOccupied(world, active, zone) ? t('act.callYes') : t('act.callNo')}`;
     }
 
     function stepOnce(): void {
@@ -258,6 +317,10 @@ export function mountApp(root: HTMLElement): void {
       $('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       $('resStars').setAttribute('aria-label', t('result.stars', { n: stars }));
       $('resSummary').textContent = t('result.summary', { runs: level.seeds.length, delay: fmtNumber(ev.meanDelay), los: ev.los });
+      const cmp = level.explainer
+        ? t('result.compare', { fixed: fmtNumber(evaluate(level, { ...plan, mode: 0 }).meanDelay), act: fmtNumber(evaluate(level, { ...plan, mode: 1 }).meanDelay) })
+        : '';
+      $('resCompare').textContent = cmp;
       $('resRisk').textContent = ev.conflicts > 0 ? t('result.risk', { n: ev.conflicts }) : '';
       $('resExplain').textContent = t(key);
       $('resBest').textContent = t('result.best', { n: best.stars, delay: fmtNumber(best.delay) });

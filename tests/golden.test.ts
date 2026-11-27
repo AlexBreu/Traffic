@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { LEVELS } from '../src/levels';
+import { evaluate, type Settings } from '../src/sim';
+
+/**
+ * Valores dorados de los seis niveles (promedio de 5 semillas): el plan por defecto y la solución.
+ * Fijan el comportamiento de sim/ para que un refactor (vueltas, multicarril) no lo cambie sin que se note.
+ * Si un cambio los mueve A PROPÓSITO, regenera la tabla y explica por qué en el commit.
+ */
+const GOLDEN: [number, string, Partial<Settings>, number, number][] = [
+  [1, 'def', {}, 143.04842618799336, 0],
+  [1, 'sol', {"cycle": 60}, 19.428122680966787, 0],
+  [2, 'def', {}, 41.5865985728516, 0],
+  [2, 'sol', {"split": 70}, 16.679999511653204, 0],
+  [3, 'def', {}, 20.088137783955247, 52],
+  [3, 'sol', {"yellow": 3.5}, 22.57612665988558, 0],
+  [4, 'def', {}, 39.367483758293005, 0],
+  [4, 'sol', {"split1": 70, "split2": 30}, 17.706771838065823, 0],
+  [5, 'def', {}, 20.158124985712462, 0],
+  [5, 'sol', {"mode": 1}, 8.978596368136694, 0],
+  [6, 'def', {}, 40.99858950753039, 0],
+  [6, 'sol', {"maxGreen": 30}, 26.388183291003067, 0],
+];
+
+describe('valores dorados de los niveles', () => {
+  it.each(GOLDEN)('nivel %i, %s', (id, _k, settings, delay, conflicts) => {
+    const e = evaluate(LEVELS.find((l) => l.id === id)!, settings);
+    expect(e.meanDelay).toBe(delay);
+    expect(e.conflicts).toBe(conflicts);
+  });
+});

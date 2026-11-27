@@ -43,8 +43,8 @@
   "stars": {
     "hobbie": [
       13,
-      17,
-      40
+      16,
+      18
     ]
   },
   "explain": [
@@ -55,5 +55,6 @@
     {
       "key": "level5.explain.good"
     }
-  ]
+  ],
+  "explainer": true
 }

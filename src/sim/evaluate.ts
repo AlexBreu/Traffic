@@ -31,6 +31,6 @@ export function evaluate(level: LevelJson, settings: Partial<Settings>, seeds: n
 
 export function starsFor(thresholds: number[], delay: number, conflicts: number): number {
   const stars = delay <= thresholds[0] ? 3 : delay <= thresholds[1] ? 2 : delay <= thresholds[2] ? 1 : 0;
-  // Un plan inseguro (conflictos en el cruce) nunca pasa de una estrella.
-  return conflicts > 0 ? Math.min(stars, 1) : stars;
+  // Un plan inseguro (eventos de riesgo) no aprueba el nivel: 0 estrellas.
+  return conflicts > 0 ? 0 : stars;
 }

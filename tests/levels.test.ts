@@ -32,8 +32,8 @@ describe.each(LEVELS.map((l) => [l.id, l] as const))('nivel %i', (id, level) => 
       } else expect(def.options).toContain(v);
     }
   });
-  it('el plan por defecto NO da 3 estrellas, la solución sí', () => {
-    expect(stars(id, {})).toBeLessThan(3);
+  it('el plan por defecto NO aprueba (0 estrellas), la solución da 3', () => {
+    expect(stars(id, {})).toBe(0);
     expect(stars(id, SOLUTION[id])).toBe(3);
   });
   it('umbrales de estrellas ordenados y todos los textos existen en es y nl', () => {
