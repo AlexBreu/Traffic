@@ -149,6 +149,23 @@ Tiempo fijo · actuado (detectores) · adaptativo local · prioridad a ambulanci
 - Fuente de datos para niveles de ciudades reales.
 - Cantidad final de niveles y cómo se desbloquean.
 
+### Decisiones tomadas (2026-11-27)
+
+- **Repo:** `AlexBreu/Traffic`, público.
+- **Licencia:** MIT. El código es abierto.
+- **Hosting:** GitHub Pages, publicado con una GitHub Action (`.github/workflows/pages.yml`). El resto de opciones (Neocities, servidor propio, dominio) quedan abiertas para M8.
+- **Idiomas:** solo `es` por ahora.
+
+### Ambigüedades anotadas (no se adivinó, se tomó la opción mínima)
+
+- **Dificultad Hobbie vs. nivel 1:** la tabla de la sección 5 dice que Hobbie configura "tiempo fijo o adaptativo, botón peatonal, prioridad a ambulancias", pero el nivel 1 enseña tiempo fijo (ciclo y verde). En la maqueta, Hobbie en el nivel 1 solo configura el **ciclo** (reparto 50/50); el resto de controles llega con sus niveles.
+- **Reparto de verdes en el nivel 1:** el SPEC lo enseña en el nivel 2, así que el nivel 1 usa reparto igual.
+- **Parada:** la maqueta cuenta una parada por vehículo (a quien tuvo que detenerse antes de la línea), no cada arranque y frenado dentro de la cola.
+- **Demora media:** incluye a los vehículos que siguen esperando al terminar la corrida, para que un ciclo saturado no parezca bueno por haber atendido a pocos.
+- **Demanda y umbrales del nivel 1:** 550 veh/h por rama, corrida de 900 s, semilla 1, estrellas a 26 / 40 / 90 s de demora media. Son datos **de ejemplo** de un cruce genérico (no de una ciudad real), calibrados con `npm run calibrar`.
+- **Modelo de seguimiento:** IDM con parámetros por defecto razonables (`src/sim/world.ts`, objeto `CAR`); el flujo de saturación resulta cercano a 1800 veh/h/carril (hay prueba).
+- **Un solo carril por rama y solo movimientos de frente** en M1/M2; giros llegan con los tipos de cruce (M5).
+
 ## 14. Reglas para el agente
 
 1. Un hito a la vez; commits pequeños y descriptivos.
