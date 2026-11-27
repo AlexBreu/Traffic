@@ -166,6 +166,32 @@ Tiempo fijo · actuado (detectores) · adaptativo local · prioridad a ambulanci
 - **Modelo de seguimiento:** IDM con parámetros por defecto razonables (`src/sim/world.ts`, objeto `CAR`); el flujo de saturación resulta cercano a 1800 veh/h/carril (hay prueba).
 - **Un solo carril por rama y solo movimientos de frente** en M1/M2; giros llegan con los tipos de cruce (M5).
 
+### Entrevista de producto (2026-11-27)
+
+- **Prioridades:** que se sienta juego, profundidad técnica y pulido visual (en ese orden de reparto, las tres).
+- **Estilo:** mezcla por dificultad. Hobbie colorido y simple; Profesional con capas técnicas (diagramas espacio-tiempo, mapas de calor) sobre el mismo mapa.
+- **Carriles:** varios carriles, con carriles exclusivos de vuelta, cambios de carril y bahías. Implica que `sim/` se modele como **red de enlaces y carriles** y no como ramas fijas.
+- **Público:** jugadores sueltos **y** aulas (retos con semilla, informe exportable).
+- **Gancho:** historia de ingeniero (cada capítulo es un problema con nombre), presupuesto y mejoras (se gastan estrellas/dinero en detectores, cámaras, carriles, prioridad), e imprevistos en vivo (ambulancia, falla, choque, evento).
+- **Audio:** efectos y música suave, con botón de silencio y sin autoplay.
+- **Orden de trabajo tras el nivel 2:** campaña del capítulo 1 completa (niveles 1 a 6); después vueltas y multicarril.
+
+### Modo ciudad real (Querétaro, León)
+
+Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alternativas**, y que se **conecta a la red** de la ciudad. Meta de uso: presentar un plan de renovación con fundamentos clave.
+
+- **Rigor:** *ilustrativo con geometría real*. Geometría desde OpenStreetMap (licencia ODbL: se debe citar la fuente). La demanda (aforos) es **estimada y se marca `ESTIMADO`** hasta que haya conteos verificados. El modelo queda listo para recibir aforos reales; no se presenta como estudio.
+- **Datos:** solo públicos (portales abiertos, INEGI, OpenStreetMap, estudios publicados). Nada de datos inventados: lo que falte se marca `PENDIENTE`.
+- **Cruces candidatos:** los propone el agente a partir de fuentes documentadas y el usuario elige.
+- **Entregables:** comparación **antes y después** con las mismas semillas y métricas; **informe exportable** con supuestos, fuentes y fundamento (Webster, HCM); **recorrido de la red** donde cada cruce es un nodo que se desbloquea y se conecta con sus vecinos.
+
+### Hoja de ruta propuesta
+
+1. **Campaña del cap. 1:** marco de niveles y desbloqueo (M6 ligero), niveles 2 a 6 y controlador actuado (M3/M4 parcial). La simulación se pasa a red de carriles desde el principio.
+2. **Vueltas y multicarril (M5):** derecha, izquierda permitida y protegida, carriles de vuelta; T, glorieta.
+3. **Juego:** historia, presupuesto, imprevistos, sonido, tutorial.
+4. **Ciudad real:** importador de OSM, editor de calles, antes/después, informe, mapa de red.
+
 ## 14. Reglas para el agente
 
 1. Un hito a la vez; commits pequeños y descriptivos.
