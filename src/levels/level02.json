@@ -39,6 +39,16 @@
   "controls": {
     "hobbie": [
       "split"
+    ],
+    "entusiasta": [
+      "cycle",
+      "split"
+    ],
+    "profesional": [
+      "cycle",
+      "split",
+      "yellow",
+      "allRed"
     ]
   },
   "stars": {
@@ -46,6 +56,16 @@
       21,
       30,
       40
+    ],
+    "entusiasta": [
+      21.5,
+      26,
+      34.6
+    ],
+    "profesional": [
+      20.2,
+      23,
+      28.8
     ]
   },
   "explain": [
@@ -64,5 +84,29 @@
     {
       "key": "level2.explain.good"
     }
-  ]
+  ],
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "split": 70
+      },
+      "delay": 16.679999511653204
+    },
+    "entusiasta": {
+      "settings": {
+        "cycle": 60,
+        "split": 70
+      },
+      "delay": 19.22309813415189
+    },
+    "profesional": {
+      "settings": {
+        "cycle": 50,
+        "split": 70,
+        "yellow": 3.5,
+        "allRed": 0
+      },
+      "delay": 19.20691083139715
+    }
+  }
 }

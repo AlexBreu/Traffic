@@ -3,25 +3,42 @@ import { CONTROLS, LEVELS } from '../levels';
 import { createRenderer } from '../render/canvas';
 import {
   createWorld, DEFAULT_SETTINGS, DETECTOR_ZONE, evaluate, getMetrics, phasesOf, starsFor, step, zoneOccupied, DT,
-  type LevelJson, type Settings, type World,
+  type Difficulty, type LevelJson, type Settings, type World,
 } from '../sim';
 import { drawChart } from './chart';
 import { pickExplain } from './explain';
 import { getBest, saveBest } from './progress';
+import { reportHtml, scenariosHtml } from './report';
 
-const DIFFICULTY = 'hobbie';
+const TIERS: Difficulty[] = ['hobbie', 'entusiasta', 'profesional'];
+const TIER_STORE = 'traffic.difficulty.v1';
 type Screen = { name: 'menu' } | { name: 'level'; id: number };
 
 export function mountApp(root: HTMLElement): void {
   initLocale();
   const params = new URLSearchParams(location.search);
   const unlockAll = params.has('unlock');
+  let difficulty: Difficulty = 'hobbie';
+  try {
+    const saved = params.get('dif') ?? localStorage.getItem(TIER_STORE);
+    if (TIERS.includes(saved as Difficulty)) difficulty = saved as Difficulty;
+  } catch {
+    /* sin almacenamiento */
+  }
+  const setDifficulty = (d: Difficulty) => {
+    difficulty = d;
+    try {
+      localStorage.setItem(TIER_STORE, d);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
   const startLevel = Number(params.get('nivel')) || 0;
   let screen: Screen = LEVELS.some((l) => l.id === startLevel) ? { name: 'level', id: startLevel } : { name: 'menu' };
   let cleanup: (() => void) | null = null;
 
   const isUnlocked = (l: LevelJson): boolean =>
-    unlockAll || l.id === LEVELS[0].id || (getBest(l.id - 1, DIFFICULTY)?.stars ?? 0) >= 1;
+    unlockAll || l.id === LEVELS[0].id || TIERS.some((d) => (getBest(l.id - 1, d)?.stars ?? 0) >= 1);
 
   function header(back: boolean): string {
     const langs = LOCALES.length > 1
@@ -67,18 +84,27 @@ export function mountApp(root: HTMLElement): void {
   }
 
   // ---------- Menú de niveles ----------
+  const stars3 = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  function tierPicker(): string {
+    return `<div class="tiers" role="group" aria-label="${t('tier.label')}">${TIERS.map(
+      (d) => `<button data-tier="${d}" aria-pressed="${d === difficulty}"><strong>${t('tier.' + d)}</strong><span>${t('tier.' + d + '.short')}</span></button>`,
+    ).join('')}</div>`;
+  }
   function renderMenu(): void {
     const cards = LEVELS.map((l) => {
       const open = isUnlocked(l);
-      const best = getBest(l.id, DIFFICULTY);
-      const stars = best ? '★'.repeat(best.stars) + '☆'.repeat(3 - best.stars) : '☆☆☆';
+      const best = getBest(l.id, difficulty);
       const label = best ? t('menu.stars', { n: best.stars }) : t('menu.noStars');
+      const others = TIERS.filter((d) => d !== difficulty)
+        .map((d) => `<span title="${t('tier.' + d)}">${t('tier.' + d + '.letter')} ${stars3(getBest(l.id, d)?.stars ?? 0)}</span>`)
+        .join(' ');
       return `<li>
         <button class="levelCard" data-level="${l.id}" ${open ? '' : 'disabled'} aria-describedby="d${l.id}">
           <span class="num">${l.id}</span>
           <span class="lname">${t(l.i18n + '.name').replace(/^\d+\.\s*/, '')}</span>
           <span class="lconcept">${t(l.i18n + '.concept')}</span>
-          <span class="lstars" aria-label="${label}">${stars}</span>
+          <span class="lstars" aria-label="${label}">${stars3(best?.stars ?? 0)}</span>
+          <span class="lothers">${others}</span>
           <span class="lstate" id="d${l.id}">${open ? label : t('menu.locked')}</span>
         </button>
       </li>`;
@@ -87,10 +113,18 @@ export function mountApp(root: HTMLElement): void {
       <main class="menu">
         <h2>${t('menu.title')}</h2>
         <p class="menuIntro">${t('menu.intro')}</p>
+        ${tierPicker()}
+        <p class="menuIntro" id="tierDesc">${t('tier.' + difficulty + '.desc')}</p>
         <ol class="levels">${cards}</ol>
       </main>
       <footer>${t('footer.note')}</footer>`;
     bindHeader();
+    root.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach((b) =>
+      b.addEventListener('click', () => {
+        setDifficulty(b.dataset.tier as Difficulty);
+        render();
+      }),
+    );
     root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) =>
       b.addEventListener('click', () => go({ name: 'level', id: Number(b.dataset.level) })),
     );
@@ -98,8 +132,8 @@ export function mountApp(root: HTMLElement): void {
 
   // ---------- Pantalla de nivel ----------
   function renderLevel(level: LevelJson): () => void {
-    const thr = level.stars[DIFFICULTY]!;
-    const controlIds = level.controls[DIFFICULTY] ?? [];
+    const thr = level.stars[difficulty] ?? level.stars.hobbie!;
+    const controlIds = level.controls[difficulty] ?? level.controls.hobbie ?? [];
     const plan: Settings = { ...DEFAULT_SETTINGS, ...level.defaults };
     let speed = 1;
     let playing = false;
@@ -116,6 +150,14 @@ export function mountApp(root: HTMLElement): void {
       const u = CONTROLS[id].unit;
       return u === '%' ? t('unit.pct', { n: num(v) }) : u === 's' ? t('unit.s', { n: num(v) }) : num(v);
     };
+
+    /** Tarjeta «Aprende»: qué es, para qué sirve y cómo se calcula lo que enseña el nivel. */
+    function learnHtml(): string {
+      const part = (k: string) => (hasText(`${level.i18n}.learn.${k}`) ? `<p><strong>${t('learn.' + k)}</strong> ${t(`${level.i18n}.learn.${k}`)}</p>` : '');
+      const body = part('what') + part('why') + part('how');
+      const tierNote = hasText(`${level.i18n}.tier.${difficulty}`) ? `<p class="tierNote">${t(`${level.i18n}.tier.${difficulty}`)}</p>` : `<p class="tierNote">${t('tier.' + difficulty + '.desc')}</p>`;
+      return `<details class="card learn" open><summary>${t('learn.title')}</summary>${body}${tierNote}</details>`;
+    }
 
     function actuatedPanel(): string {
       const mk = (cls: string) => `<b class="mk ${cls}" id="mk_${cls}"></b>`;
@@ -134,7 +176,7 @@ export function mountApp(root: HTMLElement): void {
       // Un nivel puede dar su propio texto a un control (p. ej. «calle principal» en el cruce en T).
       const own = (part: string) => (hasText(`${level.i18n}.control.${id}.${part}`) ? `${level.i18n}.control.${id}.${part}` : `control.${id}.${part}`);
       const label = t(own('label'));
-      const help = `<p class="help" id="h_${id}">${t(own('help'))}</p>`;
+      const help = `<p class="help" id="h_${id}">${t(own('help'))}</p>${hasText(own('why')) ? `<p class="why"><strong>${t('controls.why')}</strong> ${t(own('why'))}</p>` : ''}`;
       if (def.kind === 'range') {
         return `<div class="ctl">
           <label class="field" for="c_${id}"><span>${label}</span><output id="o_${id}" for="c_${id}"></output></label>
@@ -155,11 +197,13 @@ export function mountApp(root: HTMLElement): void {
           <canvas id="map" role="img" aria-label="${t('map.alt')}"></canvas>
           <div class="legend" id="signals"></div>
         </section>
+        ${learnHtml()}
         ${level.defaults.mode === 1 || controlIds.includes('mode') ? actuatedPanel() : ''}
       </div>
       <aside class="panel">
         <div class="card">
-          <p class="eyebrow">${t('level.chapter')} · ${t('level.difficulty')}</p>
+          <p class="eyebrow">${t('level.chapter')}</p>
+          ${tierPicker()}
           <h2>${t(level.i18n + '.name')}</h2>
           <p>${t(level.i18n + '.intro')}</p>
           <p class="goal">${t(level.i18n + '.goal', { s3: num(thr[0]) })}</p>
@@ -187,10 +231,11 @@ export function mountApp(root: HTMLElement): void {
           <dl class="kpis">
             <div><dt>${t('kpi.time')}</dt><dd id="kTime"></dd></div>
             <div><dt>${t('kpi.delay')}</dt><dd id="kDelay"></dd></div>
-            <div><dt>${t('kpi.los')}</dt><dd id="kLos"></dd></div>
+            ${difficulty !== 'hobbie' ? `<div><dt>${t('kpi.los')}</dt><dd id="kLos"></dd></div>
             <div><dt>${t('kpi.queue')}</dt><dd id="kQueue"></dd></div>
-            <div><dt>${t('kpi.stops')}</dt><dd id="kStops"></dd></div>
+            <div><dt>${t('kpi.stops')}</dt><dd id="kStops"></dd></div>` : ''}
             <div><dt>${t('kpi.served')}</dt><dd id="kServed"></dd></div>
+            ${difficulty === 'profesional' ? `<div><dt>${t('kpi.flow')}</dt><dd id="kFlow"></dd></div>` : ''}
             <div class="wide" id="riskBox"><dt>${t('kpi.risk')}</dt><dd id="kRisk"></dd></div>
           </dl>
           <p class="chartTitle">${t('chart.title')}</p>
@@ -206,6 +251,7 @@ export function mountApp(root: HTMLElement): void {
         <p id="resSummary"></p>
         <p id="resRisk" class="riskText"></p>
         <p id="resCompare" class="compare"></p>
+        <div id="resReport"></div>
         <h3>${t('result.whatHappened')}</h3>
         <p id="resExplain"></p>
         <p class="help" id="resBest"></p>
@@ -219,6 +265,12 @@ export function mountApp(root: HTMLElement): void {
     </div>
     <footer>${t('footer.note')}</footer>`;
     bindHeader();
+    root.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach((b) =>
+      b.addEventListener('click', () => {
+        setDifficulty(b.dataset.tier as Difficulty);
+        render();
+      }),
+    );
 
     const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
     const renderer = createRenderer($<HTMLCanvasElement>('map'), level);
@@ -233,10 +285,16 @@ export function mountApp(root: HTMLElement): void {
       }
       $('kTime').textContent = `${Math.floor(m.time)} / ${level.duration} s`;
       $('kDelay').textContent = `${fmtNumber(m.meanDelay)} s`;
-      $('kLos').textContent = m.los;
-      $('kLos').dataset.los = m.los;
-      $('kQueue').textContent = `${m.maxQueue} ${t('kpi.queueUnit')}`;
-      $('kStops').textContent = String(m.stops);
+      const put = (id: string, text: string) => {
+        const el = root.querySelector<HTMLElement>('#' + id);
+        if (el) el.textContent = text;
+      };
+      put('kLos', m.los);
+      const los = root.querySelector<HTMLElement>('#kLos');
+      if (los) los.dataset.los = m.los;
+      put('kQueue', `${m.maxQueue} ${t('kpi.queueUnit')}`);
+      put('kStops', String(m.stops));
+      put('kFlow', `${fmtNumber(m.throughputPerHour, 0)} ${t('kpi.flowUnit')}`);
       $('kServed').textContent = `${m.crossed} / ${m.generated}`;
       $('kRisk').textContent = String(m.conflicts);
       $('riskBox').classList.toggle('bad', m.conflicts > 0);
@@ -251,7 +309,7 @@ export function mountApp(root: HTMLElement): void {
         })
         .join('');
       updateActuated();
-      const b = getBest(level.id, DIFFICULTY);
+      const b = getBest(level.id, difficulty);
       $('bestLine').textContent = b ? t('result.best', { n: b.stars, delay: fmtNumber(b.delay) }) : '';
       drawChart(chart, history, level.duration, thr[0]);
     }
@@ -309,16 +367,18 @@ export function mountApp(root: HTMLElement): void {
       finished = true;
       playing = false;
       history.push([world.time, getMetrics(world).meanDelay]);
-      const ev = evaluate(level, plan);
+      const ev = evaluate(level, plan, level.seeds, difficulty);
       const stars = starsFor(thr, ev.meanDelay, ev.conflicts);
-      const best = saveBest(level.id, DIFFICULTY, { stars, delay: ev.meanDelay });
+      const best = saveBest(level.id, difficulty, { stars, delay: ev.meanDelay });
       const key = pickExplain(level.explain, {
         ...(plan as unknown as Record<string, number>),
         stars, served: ev.served, delay: ev.meanDelay, conflicts: ev.conflicts,
       });
       $('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       $('resStars').setAttribute('aria-label', t('result.stars', { n: stars }));
-      $('resSummary').textContent = t('result.summary', { runs: level.seeds.length, delay: fmtNumber(ev.meanDelay), los: ev.los });
+      $('resSummary').textContent = t('result.summary', { runs: ev.runs.length, delay: fmtNumber(ev.meanDelay), los: ev.los });
+      $('resReport').innerHTML = difficulty === 'hobbie' ? '' : difficulty === 'entusiasta' ? scenariosHtml(ev) : reportHtml(level, plan, ev, difficulty, controlIds);
+      root.querySelector('#printReport')?.addEventListener('click', () => window.print());
       const cmp = level.explainer
         ? t('result.compare', { fixed: fmtNumber(evaluate(level, { ...plan, mode: 0 }).meanDelay), act: fmtNumber(evaluate(level, { ...plan, mode: 1 }).meanDelay) })
         : '';
@@ -389,6 +449,7 @@ export function mountApp(root: HTMLElement): void {
       root.querySelector<HTMLElement>('input[type=range], [data-ctl]')?.focus();
     });
     $('next').addEventListener('click', () => go({ name: 'level', id: level.id + 1 }));
+    $('printAgain')?.addEventListener('click', () => window.print());
     $('menu').addEventListener('click', () => go({ name: 'menu' }));
     $('finish').addEventListener('click', () => {
       if (finished) reset();

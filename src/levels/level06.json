@@ -39,6 +39,16 @@
   "controls": {
     "hobbie": [
       "maxGreen"
+    ],
+    "entusiasta": [
+      "minGreen",
+      "maxGreen"
+    ],
+    "profesional": [
+      "detector",
+      "extension",
+      "minGreen",
+      "maxGreen"
     ]
   },
   "stars": {
@@ -46,6 +56,16 @@
       30.5,
       34,
       40
+    ],
+    "entusiasta": [
+      34.7,
+      41.8,
+      47.6
+    ],
+    "profesional": [
+      33.4,
+      38.2,
+      47.8
     ]
   },
   "explain": [
@@ -60,5 +80,29 @@
     {
       "key": "level6.explain.good"
     }
-  ]
+  ],
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "maxGreen": 30
+      },
+      "delay": 26.388183291003067
+    },
+    "entusiasta": {
+      "settings": {
+        "minGreen": 12,
+        "maxGreen": 30
+      },
+      "delay": 30.996101255891347
+    },
+    "profesional": {
+      "settings": {
+        "detector": 0,
+        "extension": 2,
+        "minGreen": 4,
+        "maxGreen": 60
+      },
+      "delay": 31.855519278264655
+    }
+  }
 }

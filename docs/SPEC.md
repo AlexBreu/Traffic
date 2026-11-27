@@ -218,6 +218,16 @@ Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alt
 
 **Cruce en T (nivel 8):** ramas O, E y S. Desde O: de frente y derecha; desde E: de frente e izquierda (cede el paso al frente opuesto); desde la lateral S: izquierda y derecha, que salen juntas porque no se cruzan. Dos fases, principal y lateral. La izquierda de la principal siempre es permitida (sin flecha).
 
+### Dificultades Entusiasta y Profesional (2026-11-27)
+
+- **Los 8 niveles existen en las tres dificultades.** Cada nivel guarda en su JSON los controles (`controls`), los umbrales de estrellas (`stars`) y el mejor plan hallado (`optimum`) de cada una; los controles de una dificultad incluyen a los de la anterior (hay test).
+- **Escenarios:** Hobbie evalúa un día normal; Entusiasta, normal y +10 % de tráfico; Profesional, normal y +20 %. El puntaje es el promedio de todas las corridas (escenarios × 5 semillas). Un plan que solo sirve para el día promedio no aprueba.
+- **Umbrales:** Entusiasta 3★/2★/1★ = 1,12 / 1,35 / 1,8 veces el mejor plan hallado; Profesional 1,05 / 1,2 / 1,5. La 1★ se acota por debajo de la demora del plan por defecto: **el plan por defecto nunca aprueba** (test). Se generan con `npm run calibrar -- <nivel>` (búsqueda por coordenadas desde dos arranques) y `npm run umbrales -- <nivel>` (recalcula umbrales sin buscar). El «mejor plan hallado» es el óptimo **local** de esa búsqueda, no un óptimo global demostrado; el informe lo llama así.
+- **Webster (`src/sim/webster.ts`):** C₀ = (1,5·L + 5)/(1 − Y) con flujo de saturación 1800 veh/h/carril, tiempo perdido por fase = amarillo + todo-rojo + 2 s de arranque − 2 s de extensión del amarillo. Se muestra siempre con sus supuestos. **Reconciliación pendiente de la nota anterior:** en el nivel 1 Webster da ≈ 47 s y la simulación tiene una zona plana entre 50 y 100 s; son compatibles (Webster cae al borde bajo de esa zona) pero no iguales, y el informe no los presenta como equivalentes. Para planes actuados Webster solo es referencia.
+- **Informe técnico (Profesional):** plan, supuestos, tabla de Webster (y, verde de Webster, verde del plan, grado de saturación x), resultados por escenario, comparación con el mejor plan hallado y una página imprimible (Imprimir → Guardar como PDF).
+- **Aprende:** cada nivel trae «qué es», «para qué sirve» y «cómo se calcula»; cada control trae su «para qué sirve».
+- **Progreso:** se guarda por nivel y dificultad (`<nivel>:<dificultad>`); abrir el siguiente nivel exige 1★ en cualquier dificultad del anterior.
+
 ## 14. Reglas para el agente
 
 1. Un hito a la vez; commits pequeños y descriptivos.

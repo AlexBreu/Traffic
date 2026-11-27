@@ -108,3 +108,29 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 
 .compare { font-weight: 600; color: var(--accent); }
 @media (max-width: 520px) { .meter { grid-template-columns: 1fr 4.5em; } .meter .lbl { grid-column: 1 / -1; } }
 .leftCol { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+/* Dificultades, aprendizaje e informe */
+.tiers { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.tiers button { display: grid; gap: 2px; text-align: left; padding: 8px 12px; min-width: 150px; }
+.tiers button span { font-weight: 400; font-size: .8rem; opacity: .85; }
+.card .tiers button { min-width: 0; flex: 1 1 30%; }
+.card .tiers button span { display: none; }
+.tierNote { background: #eef4fd; border-left: 4px solid var(--accent); padding: 8px 10px; border-radius: 6px; font-size: .9rem; }
+.learn summary { font-weight: 700; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.learn p { margin: 6px 0; }
+.why { font-size: .85rem; color: #33405c; background: #f6f1e4; border-radius: 6px; padding: 6px 8px; margin: 0; }
+.lothers { font-size: .72rem; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+.resultBox { max-height: 92vh; overflow-y: auto; }
+.report h3, .report h4 { margin: 12px 0 4px; }
+.rtable { border-collapse: collapse; width: 100%; font-size: .85rem; margin: 4px 0 8px; }
+.rtable th, .rtable td { border: 1px solid var(--line); padding: 4px 6px; text-align: right; }
+.rtable th[scope=row], .rtable thead th:first-child { text-align: left; }
+.rtable td.bad { background: #fde1df; font-weight: 700; }
+.rtable td.warn { background: #fff0c9; }
+.rtable td.ok { background: #dff4e6; }
+@media print {
+  body { background: #fff; }
+  .top, .layout, footer, .noprint, .resultBox > :not(#resReport), .resultBox .row { display: none !important; }
+  .result { position: static; background: none; padding: 0; display: block !important; }
+  .resultBox { box-shadow: none; max-height: none; overflow: visible; }
+}

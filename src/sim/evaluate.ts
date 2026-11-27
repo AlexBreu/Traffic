@@ -1,31 +1,63 @@
 import { createWorld, getMetrics, runFor, losFromDelay } from './world';
-import type { LevelJson, Metrics, Settings } from './types';
+import type { Difficulty, LevelJson, Metrics, Settings } from './types';
+
+/**
+ * Escenarios de cada dificultad: factores de la demanda. Hobbie evalúa el día normal; Entusiasta y
+ * Profesional evalúan también un día de más demanda (un plan que solo sirve para el día promedio
+ * no es un buen plan).
+ */
+export const SCENARIOS: Record<Difficulty, number[]> = {
+  hobbie: [1],
+  entusiasta: [1, 1.1],
+  profesional: [1, 1.2],
+};
 
 export interface Evaluation {
-  /** Demora media promedio de las corridas con las semillas fijas del nivel (s). */
+  /** Demora media promedio de todas las corridas (escenarios × semillas), en segundos. */
   meanDelay: number;
-  /** Conflictos totales en la caja, sumados en todas las corridas. */
+  /** Eventos de riesgo totales de todas las corridas. */
   conflicts: number;
   /** Menor proporción de vehículos atendidos entre las corridas. */
   served: number;
   los: Metrics['los'];
   runs: Metrics[];
+  /** Resultado por escenario, para el informe. */
+  byScenario: { scale: number; meanDelay: number; conflicts: number; served: number; maxQueue: number; stops: number; los: Metrics['los'] }[];
 }
 
-/** Puntaje de un plan: promedio de varias corridas deterministas. */
-export function evaluate(level: LevelJson, settings: Partial<Settings>, seeds: number[] = level.seeds): Evaluation {
-  const runs = seeds.map((seed) => {
-    const w = createWorld(level, seed, settings);
-    runFor(w, level.duration);
-    return getMetrics(w);
+/** Puntaje de un plan: promedio de corridas deterministas con semillas fijas, en cada escenario. */
+export function evaluate(
+  level: LevelJson,
+  settings: Partial<Settings>,
+  seeds: number[] = level.seeds,
+  difficulty: Difficulty = 'hobbie',
+): Evaluation {
+  const byScenario = SCENARIOS[difficulty].map((scale) => {
+    const runs = seeds.map((seed) => {
+      const w = createWorld(level, seed, { ...settings, demandScale: scale });
+      runFor(w, level.duration);
+      return getMetrics(w);
+    });
+    const meanDelay = runs.reduce((a, m) => a + m.meanDelay, 0) / runs.length;
+    return {
+      scale,
+      runs,
+      meanDelay,
+      conflicts: runs.reduce((a, m) => a + m.conflicts, 0),
+      served: Math.min(...runs.map((m) => m.crossed / Math.max(1, m.generated))),
+      maxQueue: Math.max(...runs.map((m) => m.maxQueue)),
+      stops: Math.round(runs.reduce((a, m) => a + m.stops, 0) / runs.length),
+      los: losFromDelay(meanDelay),
+    };
   });
-  const meanDelay = runs.reduce((a, m) => a + m.meanDelay, 0) / runs.length;
+  const meanDelay = byScenario.reduce((a, b) => a + b.meanDelay, 0) / byScenario.length;
   return {
     meanDelay,
-    conflicts: runs.reduce((a, m) => a + m.conflicts, 0),
-    served: Math.min(...runs.map((m) => m.crossed / Math.max(1, m.generated))),
+    conflicts: byScenario.reduce((a, b) => a + b.conflicts, 0),
+    served: Math.min(...byScenario.map((b) => b.served)),
     los: losFromDelay(meanDelay),
-    runs,
+    runs: byScenario.flatMap((b) => b.runs),
+    byScenario: byScenario.map(({ runs: _r, ...rest }) => rest),
   };
 }
 

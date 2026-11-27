@@ -48,6 +48,8 @@ export interface LevelJson {
   stars: Partial<Record<Difficulty, number[]>>;
   /** Nivel de demostración: enseña un mecanismo y prepara el siguiente nivel. */
   explainer?: boolean;
+  /** Mejor plan encontrado por la búsqueda de `npm run calibrar`, por dificultad (referencia para el informe y las pruebas). */
+  optimum?: Partial<Record<Difficulty, { settings: Partial<Settings>; delay: number }>>;
   /** Reglas para el texto "¿Qué pasó?": la primera que se cumple gana. */
   explain: { when?: string; key: string }[];
 }
@@ -62,6 +64,8 @@ export interface Settings {
   split2: number;
   yellow: number;
   allRed: number;
+  /** Factor de la demanda (1 = la del nivel). Lo fijan los escenarios de cada dificultad; el jugador no lo ve. */
+  demandScale: number;
   /** Giro izquierdo de N-S y de E-O: 0 permitido (cede el paso), 1 protegido (flecha propia). */
   leftNS: number;
   leftEW: number;
@@ -78,6 +82,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  demandScale: 1,
   cycle: 60,
   split: 50,
   split1: 50,

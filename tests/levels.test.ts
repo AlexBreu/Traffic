@@ -109,3 +109,28 @@ describe('i18n', () => {
     }
   });
 });
+
+describe.each(LEVELS.map((l) => [l.id, l] as const))('nivel %i por dificultad', (_id, level) => {
+  for (const tier of ['entusiasta', 'profesional'] as const) {
+    it(`${tier}: controles válidos, umbrales ordenados, el plan por defecto no aprueba y el óptimo guardado da 3 estrellas`, () => {
+      for (const c of level.controls[tier]!) expect(CONTROLS[c], c).toBeDefined();
+      const [a, b, c] = level.stars[tier]!;
+      expect(a).toBeGreaterThan(0);
+      expect(a).toBeLessThan(b);
+      expect(b).toBeLessThan(c);
+      const def = evaluate(level, {}, level.seeds, tier);
+      expect(starsFor(level.stars[tier]!, def.meanDelay, def.conflicts)).toBe(0);
+      const opt = level.optimum![tier]!;
+      const e = evaluate(level, opt.settings, level.seeds, tier);
+      expect(e.meanDelay).toBeCloseTo(opt.delay, 6);
+      expect(starsFor(level.stars[tier]!, e.meanDelay, e.conflicts)).toBe(3);
+    }, 120000);
+  }
+  it('los controles de cada dificultad incluyen a los de la anterior', () => {
+    const h = level.controls.hobbie!;
+    const e = level.controls.entusiasta!;
+    const p = level.controls.profesional!;
+    for (const c of h) expect(e).toContain(c);
+    for (const c of e) expect(p).toContain(c);
+  });
+});

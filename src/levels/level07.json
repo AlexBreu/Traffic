@@ -44,6 +44,20 @@
     "hobbie": [
       "leftNS",
       "leftEW"
+    ],
+    "entusiasta": [
+      "leftNS",
+      "leftEW",
+      "leftGreen",
+      "cycle"
+    ],
+    "profesional": [
+      "leftNS",
+      "leftEW",
+      "leftGreen",
+      "cycle",
+      "split",
+      "allRed"
     ]
   },
   "stars": {
@@ -51,6 +65,16 @@
       38,
       41,
       43
+    ],
+    "entusiasta": [
+      30.5,
+      36.8,
+      43.8
+    ],
+    "profesional": [
+      40.6,
+      46.4,
+      58
     ]
   },
   "explain": [
@@ -112,5 +136,34 @@
       "R": 0.1
     }
   },
-  "leftTurns": true
+  "leftTurns": true,
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "leftNS": 1,
+        "leftEW": 0
+      },
+      "delay": 36.800509761315965
+    },
+    "entusiasta": {
+      "settings": {
+        "leftNS": 1,
+        "leftEW": 0,
+        "leftGreen": 14,
+        "cycle": 80
+      },
+      "delay": 27.270849165323682
+    },
+    "profesional": {
+      "settings": {
+        "leftNS": 1,
+        "leftEW": 0,
+        "leftGreen": 14,
+        "cycle": 100,
+        "split": 50,
+        "allRed": 2.5
+      },
+      "delay": 38.68123740923209
+    }
+  }
 }

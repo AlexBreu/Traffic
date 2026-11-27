@@ -94,13 +94,14 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
  */
 function nextArrival(world: World, a: Approach, from: number): number {
   const periods = world.level.periods;
-  if (!periods) return from + exponential(world.rng, world.level.demand[a]);
+  const k = world.settings.demandScale;
+  if (!periods) return from + exponential(world.rng, world.level.demand[a] * k);
   let t = from;
   for (;;) {
     let i = periods.findIndex((p) => t < p.until);
     const last = i < 0 || i === periods.length - 1;
     if (i < 0) i = periods.length - 1;
-    const dt = exponential(world.rng, periods[i].demand[a]);
+    const dt = exponential(world.rng, periods[i].demand[a] * k);
     if (last || t + dt < periods[i].until) return t + dt;
     t = periods[i].until;
   }
