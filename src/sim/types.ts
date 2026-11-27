@@ -48,6 +48,11 @@ export interface LevelJson {
   stars: Partial<Record<Difficulty, number[]>>;
   /** Nivel de demostración: enseña un mecanismo y prepara el siguiente nivel. */
   explainer?: boolean;
+  /** Peatones: llegadas por hora a cada cruce peatonal (uno por rama), con el mismo factor de demanda. */
+  peds?: { demand: Partial<Record<Approach, number>> };
+  /** Presupuesto del nivel (miles de pesos ficticios) y costo de cada opción: costs[control][valor]. */
+  budget?: number;
+  costs?: Record<string, Record<string, number>>;
   /** Mejor plan encontrado por la búsqueda de `npm run calibrar`, por dificultad (referencia para el informe y las pruebas). */
   optimum?: Partial<Record<Difficulty, { settings: Partial<Settings>; delay: number }>>;
   /** Reglas para el texto "¿Qué pasó?": la primera que se cumple gana. */
@@ -71,6 +76,12 @@ export interface Settings {
   leftEW: number;
   /** Verde de cada flecha izquierda (s). */
   leftGreen: number;
+  /** Peatones: 0 caminan junto con el tráfico paralelo, 1 fase peatonal exclusiva. */
+  pedMode: number;
+  /** Segundos de «caminar» al inicio del verde paralelo (peatones con el tráfico). */
+  walk: number;
+  /** Verde de la fase peatonal exclusiva (s). */
+  pedGreen: number;
   /** 0 = tiempo fijo, 1 = actuado. */
   mode: number;
   /** 0 = lazo (corto), 1 = cámara (largo). */
@@ -92,6 +103,9 @@ export const DEFAULT_SETTINGS: Settings = {
   leftNS: 0,
   leftEW: 0,
   leftGreen: 8,
+  pedMode: 0,
+  walk: 7,
+  pedGreen: 14,
   mode: 0,
   detector: 1,
   minGreen: 8,
@@ -144,6 +158,10 @@ export interface Stats {
   sumDelayCrossed: number;
   stops: number;
   maxQueue: number;
+  pedCrossed: number;
+  sumPedDelay: number;
+  /** Peatones que cruzaron con el semáforo en contra (penalizados en su demora). */
+  pedRisk: number;
   /** Eventos de riesgo: cruces en rojo y coincidencias de fases distintas dentro de la caja. */
   conflicts: number;
 }
@@ -165,6 +183,11 @@ export interface World {
   lanes: Record<string, Vehicle[]>;
   /** Pares de vehículos en conflicto activos (para contar eventos nuevos). */
   pairs: Set<string>;
+  /** Peatones: RNG propio, espera y cruce por rama, y ventana de «caminar» que fija el controlador. */
+  pedRng: { s: number };
+  nextPed: Record<Approach, number>;
+  peds: Record<Approach, { waiting: { t: number; tol: number }[]; crossing: { start: number; end: number }[] }>;
+  pedWindow: Record<Approach, { open: boolean; safeUntil: number }>;
   intersection: Intersection;
   stats: Stats;
 }
@@ -181,4 +204,7 @@ export interface Metrics {
   conflicts: number;
   los: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
   throughputPerHour: number;
+  /** Demora media de los peatones (s) y puntaje del nivel (demora por persona si hay peatones; si no, la de los vehículos). */
+  pedDelay: number;
+  score: number;
 }

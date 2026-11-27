@@ -27,6 +27,8 @@ export interface Path {
   leg: Leg;
   lane: string;
   move: Move;
+  /** Rama por la que sale. */
+  exit: Leg;
   /** Longitud del tramo dentro de la caja (m), desde la línea de alto hasta el borde de salida. */
   length: number;
   p0: [number, number];
@@ -138,7 +140,7 @@ function makePath(leg: Leg, lane: string, move: Move, ex: Leg, oIn: number, oOut
   const p2: [number, number] = [h[0] * half + rh[0] * oOut, h[1] * half + rh[1] * oOut];
   if (move === 'T') {
     const length = Math.hypot(p2[0] - p0[0], p2[1] - p0[1]);
-    return { key: lane + move, leg, lane, move, length, p0, p2, d, h, pts: [], cum: [] };
+    return { key: lane + move, leg, lane, move, exit: ex, length, p0, p2, d, h, pts: [], cum: [] };
   }
   // Curva cuadrática: el punto de control es la intersección de la línea de entrada y la de salida.
   const dot = (p2[0] - p0[0]) * d[0] + (p2[1] - p0[1]) * d[1];
@@ -152,7 +154,7 @@ function makePath(leg: Leg, lane: string, move: Move, ex: Leg, oIn: number, oOut
     pts.push([u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]]);
     if (i > 0) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   }
-  return { key: lane + move, leg, lane, move, length: cum[N], p0, p2, d, h, pts, cum };
+  return { key: lane + move, leg, lane, move, exit: ex, length: cum[N], p0, p2, d, h, pts, cum };
 }
 
 /** Posición y rumbo (radianes) a la distancia s de la línea de alto, sobre toda la trayectoria. */

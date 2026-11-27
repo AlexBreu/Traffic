@@ -1,5 +1,6 @@
+import { geometryOf, type Leg } from '../geometry';
 import type { Controller, Signal, SignalCommands, World } from '../types';
-import { groupsOf, phasesOf } from '../phases';
+import { axisOf, clearOf, groupsOf, phasesOf } from '../phases';
 
 /** Verde efectivo de cada fase para el plan actual (misma longitud que `phasesOf`). */
 export function fixedGreens(world: World, time: number): number[] {
@@ -7,7 +8,10 @@ export function fixedGreens(world: World, time: number): number[] {
   const phases = phasesOf(world.level, s);
   const clear = s.yellow + s.allRed;
   const lefts = phases.filter((p) => p.kind === 'left').length;
-  const G = s.cycle - phases.length * clear - lefts * s.leftGreen;
+  const peds = phases.filter((p) => p.kind === 'ped').length;
+  // Sin fase peatonal la cuenta es la de siempre (los valores dorados no cambian).
+  const lost = peds === 0 ? phases.length * clear : (phases.length - peds) * clear + peds * s.allRed;
+  const G = s.cycle - lost - lefts * s.leftGreen - peds * s.pedGreen;
   let split = s.split;
   const periods = world.level.periods;
   if (periods) {
@@ -16,12 +20,18 @@ export function fixedGreens(world: World, time: number): number[] {
     if (i < 0) i = periods.length - 1;
     split = i === 0 ? s.split1 : s.split2;
   }
-  return phases.map((p) => (p.kind === 'left' ? Math.max(1, s.leftGreen) : Math.max(1, (G * (p.axis === 0 ? split : 100 - split)) / 100)));
+  return phases.map((p) =>
+    p.kind === 'left'
+      ? Math.max(1, s.leftGreen)
+      : p.kind === 'ped'
+        ? Math.max(1, s.pedGreen)
+        : Math.max(1, (G * (p.axis === 0 ? split : 100 - split)) / 100),
+  );
 }
 
 /**
- * Tiempo fijo con 2 a 4 fases. Dentro de cada fase: verde, amarillo, todo-rojo.
- * Con dos fases y reparto 50 % equivale al plan simétrico del nivel 1.
+ * Tiempo fijo con 2 a 5 fases. Dentro de cada fase: verde, amarillo, todo-rojo (la fase peatonal exclusiva
+ * solo tiene verde y todo-rojo). Con dos fases y reparto 50 % equivale al plan simétrico del nivel 1.
  */
 export function createFixedTime(): Controller {
   return {
@@ -30,21 +40,53 @@ export function createFixedTime(): Controller {
       const s = world.settings;
       const phases = phasesOf(world.level, s);
       const greens = fixedGreens(world, world.time);
+      const hasPed = phases.some((p) => p.kind === 'ped');
       const clear = s.yellow + s.allRed;
-      const cycle = greens.reduce((a, g) => a + g, 0) + phases.length * clear;
+      const clears = phases.map((p) => clearOf(p.kind, s));
+      const cycle = hasPed
+        ? greens.reduce((a, g, i) => a + g + clears[i], 0)
+        : greens.reduce((a, g) => a + g, 0) + phases.length * clear;
       let t = world.time % cycle;
       let phase = 0;
-      while (phase < phases.length - 1 && t >= greens[phase] + clear) {
-        t -= greens[phase] + clear;
+      while (phase < phases.length - 1 && t >= greens[phase] + clears[phase]) {
+        t -= greens[phase] + clears[phase];
         phase++;
       }
+      const isPed = phases[phase].kind === 'ped';
       let state: Signal = 'red';
       if (t < greens[phase]) state = 'green';
-      else if (t < greens[phase] + s.yellow) state = 'yellow';
+      else if (!isPed && t < greens[phase] + s.yellow) state = 'yellow';
       const out = {} as SignalCommands;
       for (const g of groupsOf(world.level)) out[g] = 'red';
-      for (const g of phases[phase].groups) out[g] = state;
+      if (!isPed) for (const g of phases[phase].groups) out[g] = state;
+      if (world.level.peds) setPedSignals(world, phases, phase, t, greens[phase], clears[phase], isPed, out);
       return out;
     },
   };
+}
+
+/** Señales y ventanas de «caminar»: con el tráfico paralelo (las ramas del otro eje) o en la fase exclusiva. */
+function setPedSignals(
+  world: World,
+  phases: ReturnType<typeof phasesOf>,
+  phase: number,
+  t: number,
+  green: number,
+  clear: number,
+  isPed: boolean,
+  out: SignalCommands,
+): void {
+  const s = world.settings;
+  const geo = geometryOf(world.level);
+  const end = world.time + (green + clear - t);
+  for (const leg of geo.legs as Leg[]) {
+    let state: Signal = 'red';
+    if (isPed) state = t < green ? 'green' : 'red';
+    else if (phases[phase].kind === 'main' && s.pedMode === 0) {
+      const parallel = phases[phase].groups.some((g) => g.length === 1 && axisOf(g as Leg) !== axisOf(leg));
+      if (parallel) state = t < s.walk ? 'green' : t < green + s.yellow ? 'yellow' : 'red';
+    }
+    out['P' + leg] = state;
+    world.pedWindow[leg] = { open: state === 'green', safeUntil: end };
+  }
 }

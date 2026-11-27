@@ -3,7 +3,7 @@ import type { Approach, LevelJson, Settings, Vehicle, World } from './types';
 
 export interface PhaseDef {
   groups: string[];
-  kind: 'main' | 'left';
+  kind: 'main' | 'left' | 'ped';
   /** Eje al que pertenece: 0 N-S, 1 E-O. */
   axis: 0 | 1;
   /** Clave i18n del nombre de la fase. */
@@ -18,6 +18,16 @@ export const axisOf = (leg: Leg): 0 | 1 => (leg === 'N' || leg === 'S' ? 0 : 1);
  * eje que la tenga protegida.
  */
 export function phasesOf(level: LevelJson, s: Settings): PhaseDef[] {
+  const base = basePhases(level, s);
+  // Con fase peatonal exclusiva se agrega al final del ciclo una fase con todos los vehículos en rojo.
+  if (level.peds && s.pedMode === 1) base.push({ groups: ['PALL'], kind: 'ped', axis: 0, name: 'phase.ped' });
+  return base;
+}
+
+/** Duración de la limpieza de una fase: amarillo + todo-rojo (la fase peatonal solo tiene todo-rojo). */
+export const clearOf = (kind: PhaseDef['kind'], s: Settings): number => (kind === 'ped' ? s.allRed : s.yellow + s.allRed);
+
+function basePhases(level: LevelJson, s: Settings): PhaseDef[] {
   if (!level.leftTurns) {
     return level.phases.map((groups, i) => ({ groups, kind: 'main', axis: (i === 0 ? 0 : 1) as 0 | 1, name: level.phaseNames?.[i] ?? (i === 0 ? 'phase.ns' : 'phase.ew') }));
   }
@@ -32,7 +42,8 @@ export function phasesOf(level: LevelJson, s: Settings): PhaseDef[] {
 /** Todos los grupos semafóricos que puede tener el nivel. */
 export function groupsOf(level: LevelJson): string[] {
   const legs = geometryOf(level).legs;
-  return level.leftTurns ? [...legs, ...legs.map((l) => l + 'L')] : [...legs];
+  const g = level.leftTurns ? [...legs, ...legs.map((l) => l + 'L')] : [...legs];
+  return level.peds ? [...g, ...legs.map((l) => 'P' + l)] : g;
 }
 
 /** Grupo que gobierna a un vehículo: su rama, o la flecha izquierda si ese eje la tiene protegida. */

@@ -228,6 +228,16 @@ Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alt
 - **Aprende:** cada nivel trae «qué es», «para qué sirve» y «cómo se calcula»; cada control trae su «para qué sirve».
 - **Progreso:** se guarda por nivel y dificultad (`<nivel>:<dificultad>`); abrir el siguiente nivel exige 1★ en cualquier dificultad del anterior.
 
+### Capa de juego y peatones (2026-11-27)
+
+- **Historia:** ciudad ficticia **Santa Elena** y directora de Movilidad **Inés Valdez** (ficticia). Cada nivel trae su misión; al terminar, la directora reacciona (0★, riesgo, presupuesto, 1★, 2★, 3★). Ninguna calle, cifra ni cruce es de una ciudad real.
+- **Presupuesto:** los niveles pueden tener `budget` y `costs` (miles de pesos ficticios). Un plan que lo excede da 0★ (como un plan con riesgo). Hoy solo el nivel 7 lo usa (una flecha protegida cuesta 20 de 30); en 5 y 6 se probó y no aportaba una decisión, así que se quitó.
+- **Sonido:** WebAudio generado en el navegador (sin archivos): efectos (cambio de luz, bocinazo con evento de riesgo, arpegio al terminar) y música suave; botones de efectos y de música (guardados), sin autoplay (el audio se crea con el primer clic).
+- **Orden de la campaña:** el de `LEVELS` en `src/levels/index.ts`, agrupado por capítulo (`LEVEL_CHAPTER`). Los ids son claves estables del progreso y **no** son la posición: así se pueden insertar niveles sin perder el progreso.
+- **Peatones (nivel 9):** cada rama tiene un cruce peatonal con llegadas de Poisson (RNG propio). Modo «con el tráfico»: caminan durante los primeros `walk` segundos del verde de las ramas del otro eje y empiezan a cruzar solo si terminan antes de que acabe esa fase; los vehículos que salen por esa rama esperan a que el paso quede libre (los que giran se detienen incluso dentro de la caja, y eso genera riesgo). Modo exclusivo: fase aparte con todos los vehículos en rojo (`pedGreen`). Quien espera más de 60 a 100 s cruza por su cuenta: se penaliza su demora con 45 s y se cuenta como «peatón imprudente», pero **no** deja el nivel en 0★ porque depende de una tolerancia aleatoria. El puntaje de estos niveles es la **demora por persona** con 1,4 personas por vehículo (supuesto declarado).
+- **Nivel 9 sin giros a la izquierda:** con ellos, el carril compartido generaba riesgo por sí mismo (no por los peatones) y no había plan seguro; se dejó solo derecha y frente.
+- **Limitación conocida:** en el nivel 9 el modo exclusivo es siempre el único seguro; el modo «con el tráfico» siempre deja algún evento de riesgo por vehículos atravesados. La decisión entre ambos queda dominada por la seguridad, no por la demora.
+
 ## 14. Reglas para el agente
 
 1. Un hito a la vez; commits pequeños y descriptivos.

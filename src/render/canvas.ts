@@ -284,12 +284,46 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
     }
   }
 
+  /** Peatones esperando en las esquinas y cruzando por el paso de cada rama. */
+  function drawPeds(world: World) {
+    ctx.save();
+    for (const leg of geo.legs) {
+      const st = world.peds[leg];
+      const d = DIR[leg];
+      const r = rightOf(d);
+      const half = kOf(leg) * W;
+      const along = H - 1.2;
+      const at = (lat: number) => [sx(-d[0] * along + r[0] * lat), sy(-d[1] * along + r[1] * lat)] as const;
+      ctx.fillStyle = '#ffd43b';
+      ctx.strokeStyle = '#1b2233';
+      ctx.lineWidth = 1;
+      const dot = (x: number, y: number) => {
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(2, 0.55 * px), 0, 7);
+        ctx.fill();
+        ctx.stroke();
+      };
+      st.waiting.slice(0, 10).forEach((_p, i) => {
+        const side = i % 2 === 0 ? 1 : -1;
+        const [x, y] = at(side * (half + 1.3 + Math.floor(i / 2) * 0.8));
+        dot(x, y);
+      });
+      st.crossing.forEach((c, i) => {
+        const f = Math.min(1, Math.max(0, (world.time - c.start) / (c.end - c.start)));
+        const [x, y] = at(-half + f * 2 * half + ((i % 3) - 1) * 0.0);
+        dot(x + ((i % 3) - 1) * px * 0.8, y + ((i % 3) - 1) * px * 0.8);
+      });
+    }
+    ctx.restore();
+  }
+
   function draw(world: World, alpha: number) {
     if (!bg) resize();
     ctx.clearRect(0, 0, size, size);
     ctx.drawImage(bg!, 0, 0);
     if (world.settings.mode === 1) drawDetectors(world);
     for (const id of geo.laneIds) for (const v of world.lanes[id]) drawVehicle(world, v, alpha);
+    if (level.peds) drawPeds(world);
     const active = new Set(phasesOf(level, world.settings).flatMap((p) => p.groups));
     for (const group of groupsOf(level)) {
       // Una flecha izquierda solo se dibuja si ese eje la tiene protegida.

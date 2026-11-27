@@ -74,16 +74,31 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
     pending,
     lanes,
     pairs: new Set<string>(),
+    pedRng: { s: (seed ^ 0x27d4eb2d) >>> 0 },
+    nextPed: { N: Infinity, E: Infinity, S: Infinity, W: Infinity },
+    peds: {
+      N: { waiting: [], crossing: [] },
+      E: { waiting: [], crossing: [] },
+      S: { waiting: [], crossing: [] },
+      W: { waiting: [], crossing: [] },
+    },
+    pedWindow: {
+      N: { open: false, safeUntil: 0 },
+      E: { open: false, safeUntil: 0 },
+      S: { open: false, safeUntil: 0 },
+      W: { open: false, safeUntil: 0 },
+    },
     intersection: {
       id: 'main',
       signals: {},
       controller: s.mode === 1 ? createActuated() : createFixedTime(),
       state: { phase: 0, sub: 0, timer: 0, gap: 0 },
     },
-    stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0, conflicts: 0 },
+    stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0, conflicts: 0, pedCrossed: 0, sumPedDelay: 0, pedRisk: 0 },
   };
   for (const g of groupsOf(level)) world.intersection.signals[g] = 'red';
   for (const a of APPROACHES) world.nextArrival[a] = nextArrival(world, a, 0);
+  if (level.peds) for (const a of APPROACHES) world.nextPed[a] = exponential(world.pedRng, (level.peds.demand[a] ?? 0) * s.demandScale);
   world.intersection.signals = world.intersection.controller.decide(world, world.intersection, DT);
   return world;
 }
@@ -104,6 +119,49 @@ function nextArrival(world: World, a: Approach, from: number): number {
     const dt = exponential(world.rng, periods[i].demand[a] * k);
     if (last || t + dt < periods[i].until) return t + dt;
     t = periods[i].until;
+  }
+}
+
+/** Tiempo (s) que tarda un peatón en cruzar la calzada de una rama (1,2 m/s). */
+export function pedCrossTime(world: World, leg: Approach): number {
+  return (2 * world.geo.lanesOfLeg[leg].length * world.geo.laneWidth) / 1.2;
+}
+
+/** Peatones: llegan, esperan el «caminar», cruzan juntos y, si esperan demasiado, cruzan por su cuenta (riesgo). */
+function stepPeds(world: World): void {
+  const t = world.time;
+  const peds = world.level.peds!;
+  for (const leg of world.geo.legs) {
+    const st = world.peds[leg];
+    const rate = (peds.demand[leg] ?? 0) * world.settings.demandScale;
+    while (world.nextPed[leg] <= t) {
+      st.waiting.push({ t: world.nextPed[leg], tol: 60 + 40 * nextRandom(world.pedRng) });
+      world.nextPed[leg] += exponential(world.pedRng, rate);
+    }
+    const cross = pedCrossTime(world, leg);
+    const w = world.pedWindow[leg];
+    const go = (pedW: { t: number }, risky: boolean) => {
+      world.stats.sumPedDelay += t - pedW.t;
+      world.stats.pedCrossed++;
+      st.crossing.push({ start: t, end: t + cross });
+      if (risky) {
+        // Peatón impaciente: cruza con el semáforo en contra. Se penaliza su demora (45 s) y se cuenta aparte;
+        // no deja el nivel en 0 estrellas porque depende de la tolerancia al azar de cada persona.
+        world.stats.sumPedDelay += 45;
+        world.stats.pedRisk++;
+      }
+    };
+    if (w.open && t + cross <= w.safeUntil) {
+      for (const p of st.waiting) go(p, false);
+      st.waiting = [];
+    } else {
+      st.waiting = st.waiting.filter((p) => {
+        if (t - p.t <= p.tol) return true;
+        go(p, true); // cruza con el semáforo en contra: evento de riesgo
+        return false;
+      });
+    }
+    st.crossing = st.crossing.filter((c) => c.end > t);
   }
 }
 
@@ -193,6 +251,8 @@ export function step(world: World, dt: number = DT): void {
   const inter = world.intersection;
   inter.signals = inter.controller.decide(world, inter, dt) as SignalCommands;
 
+  if (level.peds) stepPeds(world);
+
   // 3a. Aceleraciones con el estado del paso anterior (ningún carril depende del orden de los demás).
   const { approach: L, exit } = level.geometry;
   const accs: Record<string, number[]> = {};
@@ -246,11 +306,25 @@ export function step(world: World, dt: number = DT): void {
         if (veh.x < 0) v0e = Math.min(CAR.v0, Math.sqrt(vT * vT + 2 * CAR.b * -veh.x));
         else if (veh.x - veh.len < len) v0e = vT;
       }
+      // Peatones cruzando la rama de salida: quien llega espera en la línea de alto; quien ya está en la caja, antes del paso.
+      let pedStop = false;
+      let pedGap = 0;
+      if (level.peds) {
+        const path = pathOf(world, veh);
+        if (world.peds[path.exit].crossing.length > 0) {
+          if (!veh.crossed && -veh.x < 30) pedStop = true;
+          else if (veh.crossed && veh.x < path.length - 1.5) {
+            pedStop = true;
+            pedGap = path.length - 1.5 - veh.x;
+          }
+        }
+      }
       let a_i = CAR.a * (1 - Math.pow(veh.v / v0e, 4));
       if (veh.move !== 'T') a_i = Math.max(a_i, -6);
       const lead = i > 0 ? lane[i - 1] : undefined;
       if (lead) a_i = Math.min(a_i, idm(veh.v, veh.v - lead.v, lead.x - lead.len - veh.x));
-      if (!veh.crossed && (veh.decision === 'stop' || yieldStop)) a_i = Math.min(a_i, idm(veh.v, veh.v, -veh.x));
+      if (!veh.crossed && (veh.decision === 'stop' || yieldStop || pedStop)) a_i = Math.min(a_i, idm(veh.v, veh.v, -veh.x));
+      else if (pedStop && veh.crossed) a_i = Math.min(a_i, idm(veh.v, veh.v, pedGap));
       acc[i] = a_i;
     }
     accs[id] = acc;
@@ -379,6 +453,17 @@ export function getMetrics(world: World): Metrics {
     }
   }
   const meanDelay = n > 0 ? sum / n : 0;
+  let pedSum = stats.sumPedDelay;
+  let pedN = stats.pedCrossed;
+  for (const leg of world.geo.legs) {
+    for (const p of world.peds[leg].waiting) {
+      pedSum += world.time - p.t;
+      pedN++;
+    }
+  }
+  const pedDelay = pedN > 0 ? pedSum / pedN : 0;
+  // Con peatones el puntaje es la demora por persona (1,4 personas por vehículo).
+  const score = level.peds && n + pedN > 0 ? (1.4 * sum + pedSum) / (1.4 * n + pedN) : meanDelay;
   return {
     time: world.time,
     meanDelay,
@@ -390,6 +475,8 @@ export function getMetrics(world: World): Metrics {
     generated: stats.generated,
     los: losFromDelay(meanDelay),
     throughputPerHour: world.time > 0 ? (stats.crossed / world.time) * 3600 : 0,
+    pedDelay,
+    score,
   };
 }
 

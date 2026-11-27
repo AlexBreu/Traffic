@@ -1,11 +1,12 @@
 export * from './types';
-export { createWorld, step, getMetrics, runFor, inBox, critGap, DT, CAR, losFromDelay } from './world';
+export { createWorld, step, getMetrics, runFor, inBox, critGap, pedCrossTime, DT, CAR, losFromDelay } from './world';
 export { createFixedTime, fixedGreens } from './controllers/fixed';
 export { createActuated, DETECTOR_ZONE } from './controllers/actuated';
-export { phaseIndex, phasesOf, groupsOf, groupOfVehicle, axisOf, zoneOccupied } from './phases';
+export { phaseIndex, phasesOf, groupsOf, groupOfVehicle, axisOf, clearOf, zoneOccupied } from './phases';
 export type { PhaseDef } from './phases';
 export { evaluate, starsFor, SCENARIOS } from './evaluate';
 export { websterFor, laneFlows, WEBSTER } from './webster';
 export type { WebsterResult, WebsterPhase } from './webster';
 export type { Evaluation } from './evaluate';
 export * from './geometry';
+export { planCost, overBudget } from './cost';

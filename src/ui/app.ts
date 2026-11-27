@@ -1,14 +1,16 @@
 import { fmtNumber, getLocale, hasText, initLocale, LOCALES, setLocale, t, type Locale } from '../i18n';
-import { CONTROLS, LEVELS } from '../levels';
+import { CHAPTERS, CONTROLS, LEVELS, LEVEL_CHAPTER, positionOf } from '../levels';
+const chapterOf = (id: number) => LEVEL_CHAPTER[id];
 import { createRenderer } from '../render/canvas';
 import {
-  createWorld, DEFAULT_SETTINGS, DETECTOR_ZONE, evaluate, getMetrics, phasesOf, starsFor, step, zoneOccupied, DT,
+  createWorld, DEFAULT_SETTINGS, DETECTOR_ZONE, evaluate, planCost, getMetrics, phasesOf, starsFor, step, zoneOccupied, DT,
   type Difficulty, type LevelJson, type Settings, type World,
 } from '../sim';
 import { drawChart } from './chart';
 import { pickExplain } from './explain';
 import { getBest, saveBest } from './progress';
 import { reportHtml, scenariosHtml } from './report';
+import { sound } from '../audio';
 
 const TIERS: Difficulty[] = ['hobbie', 'entusiasta', 'profesional'];
 const TIER_STORE = 'traffic.difficulty.v1';
@@ -16,6 +18,7 @@ type Screen = { name: 'menu' } | { name: 'level'; id: number };
 
 export function mountApp(root: HTMLElement): void {
   initLocale();
+  document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
   const params = new URLSearchParams(location.search);
   const unlockAll = params.has('unlock');
   let difficulty: Difficulty = 'hobbie';
@@ -38,7 +41,8 @@ export function mountApp(root: HTMLElement): void {
   let cleanup: (() => void) | null = null;
 
   const isUnlocked = (l: LevelJson): boolean =>
-    unlockAll || l.id === LEVELS[0].id || TIERS.some((d) => (getBest(l.id - 1, d)?.stars ?? 0) >= 1);
+    unlockAll || LEVELS.indexOf(l) === 0 || TIERS.some((d) => (getBest(LEVELS[LEVELS.indexOf(l) - 1].id, d)?.stars ?? 0) >= 1);
+  const levelName = (l: LevelJson) => t(l.i18n + '.name').replace(/^\d+\.\s*/, '');
 
   function header(back: boolean): string {
     const langs = LOCALES.length > 1
@@ -51,6 +55,10 @@ export function mountApp(root: HTMLElement): void {
       </div>
       <div class="topRight">
         ${back ? `<button id="toMenu">← ${t('menu.back')}</button>` : ''}
+        <div class="row snd" role="group" aria-label="${t('sound.fx')} / ${t('sound.music')}">
+          <button data-snd="fx" aria-pressed="${sound.fx}">${t('sound.fx')}: ${t(sound.fx ? 'sound.on' : 'sound.off')}</button>
+          <button data-snd="music" aria-pressed="${sound.music}">${t('sound.music')}: ${t(sound.music ? 'sound.on' : 'sound.off')}</button>
+        </div>
         ${langs ? `<div class="row lang" role="group" aria-label="${t('lang.label')}">${langs}</div>` : ''}
         <span class="badge">${t('app.maqueta')}</span>
       </div>
@@ -65,6 +73,16 @@ export function mountApp(root: HTMLElement): void {
       }),
     );
     root.querySelector('#toMenu')?.addEventListener('click', () => go({ name: 'menu' }));
+    root.querySelectorAll<HTMLButtonElement>('[data-snd]').forEach((b) =>
+      b.addEventListener('click', () => {
+        sound.unlock();
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        if (b.dataset.snd === 'fx') sound.setFx(on);
+        else sound.setMusic(on);
+        b.setAttribute('aria-pressed', String(on));
+        b.textContent = `${t('sound.' + b.dataset.snd)}: ${t(on ? 'sound.on' : 'sound.off')}`;
+      }),
+    );
   }
 
   function go(s: Screen): void {
@@ -91,7 +109,7 @@ export function mountApp(root: HTMLElement): void {
     ).join('')}</div>`;
   }
   function renderMenu(): void {
-    const cards = LEVELS.map((l) => {
+    const card = (l: LevelJson) => {
       const open = isUnlocked(l);
       const best = getBest(l.id, difficulty);
       const label = best ? t('menu.stars', { n: best.stars }) : t('menu.noStars');
@@ -100,22 +118,26 @@ export function mountApp(root: HTMLElement): void {
         .join(' ');
       return `<li>
         <button class="levelCard" data-level="${l.id}" ${open ? '' : 'disabled'} aria-describedby="d${l.id}">
-          <span class="num">${l.id}</span>
-          <span class="lname">${t(l.i18n + '.name').replace(/^\d+\.\s*/, '')}</span>
+          <span class="num">${positionOf(l.id)}</span>
+          <span class="lname">${levelName(l)}</span>
           <span class="lconcept">${t(l.i18n + '.concept')}</span>
           <span class="lstars" aria-label="${label}">${stars3(best?.stars ?? 0)}</span>
           <span class="lothers">${others}</span>
           <span class="lstate" id="d${l.id}">${open ? label : t('menu.locked')}</span>
         </button>
       </li>`;
-    }).join('');
+    };
+    const cards = CHAPTERS.map(
+      (c) => `<section class="chapter"><h3>${t('chapter.' + c.n + '.title')}</h3><p class="menuIntro">${t('chapter.' + c.n + '.intro')}</p><ol class="levels">${c.levels.map(card).join('')}</ol></section>`,
+    ).join('');
     root.innerHTML = `${header(false)}
       <main class="menu">
-        <h2>${t('menu.title')}</h2>
+        <h2>${t('app.title')}</h2>
+        <p class="menuIntro">${t('story.city')}</p>
         <p class="menuIntro">${t('menu.intro')}</p>
         ${tierPicker()}
         <p class="menuIntro" id="tierDesc">${t('tier.' + difficulty + '.desc')}</p>
-        <ol class="levels">${cards}</ol>
+        ${cards}
       </main>
       <footer>${t('footer.note')}</footer>`;
     bindHeader();
@@ -144,6 +166,8 @@ export function mountApp(root: HTMLElement): void {
     let last = 0;
     let raf = 0;
     let alive = true;
+    let lastSig = '';
+    let lastRisk = 0;
 
     const num = (v: number) => fmtNumber(v, Number.isInteger(v) ? 0 : 1);
     const unitText = (id: string, v: number) => {
@@ -202,9 +226,10 @@ export function mountApp(root: HTMLElement): void {
       </div>
       <aside class="panel">
         <div class="card">
-          <p class="eyebrow">${t('level.chapter')}</p>
+          <p class="eyebrow">${t('level.pos', { n: positionOf(level.id) })} · ${t('chapter.' + chapterOf(level.id) + '.title')}</p>
           ${tierPicker()}
-          <h2>${t(level.i18n + '.name')}</h2>
+          <h2>${levelName(level)}</h2>
+          ${hasText(level.i18n + '.story') ? `<p class="story"><strong>${t('story.label')}.</strong> ${t(level.i18n + '.story')}</p>` : ''}
           <p>${t(level.i18n + '.intro')}</p>
           <p class="goal">${t(level.i18n + '.goal', { s3: num(thr[0]) })}</p>
           <p class="help" id="bestLine"></p>
@@ -213,6 +238,7 @@ export function mountApp(root: HTMLElement): void {
           <h3>${t('controls.title')}</h3>
           ${controlsHtml}
           <p class="help">${t('controls.fixedNote')}</p>
+          ${level.budget !== undefined ? '<p class="cost" id="costLine"></p>' : ''}
           <div class="row">
             <button id="play" class="primary"></button>
             <button id="reset">${t('btn.reset')}</button>
@@ -230,12 +256,13 @@ export function mountApp(root: HTMLElement): void {
           <h3>${t('kpi.title')}</h3>
           <dl class="kpis">
             <div><dt>${t('kpi.time')}</dt><dd id="kTime"></dd></div>
-            <div><dt>${t('kpi.delay')}</dt><dd id="kDelay"></dd></div>
+            <div><dt>${level.peds ? t('kpi.scoreDelay') : t('kpi.delay')}</dt><dd id="kDelay"></dd></div>
             ${difficulty !== 'hobbie' ? `<div><dt>${t('kpi.los')}</dt><dd id="kLos"></dd></div>
             <div><dt>${t('kpi.queue')}</dt><dd id="kQueue"></dd></div>
             <div><dt>${t('kpi.stops')}</dt><dd id="kStops"></dd></div>` : ''}
             <div><dt>${t('kpi.served')}</dt><dd id="kServed"></dd></div>
             ${difficulty === 'profesional' ? `<div><dt>${t('kpi.flow')}</dt><dd id="kFlow"></dd></div>` : ''}
+            ${level.peds ? `<div><dt>${t('kpi.pedDelay')}</dt><dd id="kPed"></dd></div><div><dt>${t('kpi.pedRisk')}</dt><dd id="kPedRisk"></dd></div>` : ''}
             <div class="wide" id="riskBox"><dt>${t('kpi.risk')}</dt><dd id="kRisk"></dd></div>
           </dl>
           <p class="chartTitle">${t('chart.title')}</p>
@@ -248,6 +275,7 @@ export function mountApp(root: HTMLElement): void {
       <div class="resultBox">
         <h2 id="resTitle">${t('result.title')}</h2>
         <p class="stars" id="resStars" aria-live="polite"></p>
+        <p id="resReaction" class="story"></p>
         <p id="resSummary"></p>
         <p id="resRisk" class="riskText"></p>
         <p id="resCompare" class="compare"></p>
@@ -284,7 +312,7 @@ export function mountApp(root: HTMLElement): void {
         if (out) out.textContent = unitText(id, plan[id as keyof Settings] as number);
       }
       $('kTime').textContent = `${Math.floor(m.time)} / ${level.duration} s`;
-      $('kDelay').textContent = `${fmtNumber(m.meanDelay)} s`;
+      $('kDelay').textContent = `${fmtNumber(level.peds ? m.score : m.meanDelay)} s`;
       const put = (id: string, text: string) => {
         const el = root.querySelector<HTMLElement>('#' + id);
         if (el) el.textContent = text;
@@ -294,6 +322,8 @@ export function mountApp(root: HTMLElement): void {
       if (los) los.dataset.los = m.los;
       put('kQueue', `${m.maxQueue} ${t('kpi.queueUnit')}`);
       put('kStops', String(m.stops));
+      put('kPed', `${fmtNumber(m.pedDelay)} s`);
+      put('kPedRisk', String(world.stats.pedRisk));
       put('kFlow', `${fmtNumber(m.throughputPerHour, 0)} ${t('kpi.flowUnit')}`);
       $('kServed').textContent = `${m.crossed} / ${m.generated}`;
       $('kRisk').textContent = String(m.conflicts);
@@ -302,13 +332,25 @@ export function mountApp(root: HTMLElement): void {
         finished ? t('btn.play') : playing ? t('btn.pause') : world.ticks > 0 ? t('btn.resume') : t('btn.play');
       $('status').textContent = finished ? t('status.done') : playing ? t('status.running') : t('status.paused');
       const sig = world.intersection.signals;
-      $('signals').innerHTML = phasesOf(level, plan)
+      const pedChip = level.peds ? (() => { const open = level.phases.length > 0 && Object.values(world.pedWindow).some((w) => w.open); return `<span class="chip ${open ? 'green' : 'red'}"><i></i>${t(open ? 'ped.walk' : 'ped.wait')}</span>`; })() : '';
+      $('signals').innerHTML = pedChip + phasesOf(level, plan)
         .map((p, i) => {
           const sg = sig[p.groups[0]];
           return `<span class="chip ${sg}"><i></i>${phaseName(i)}: ${t('signal.' + sg)}</span>`;
         })
         .join('');
       updateActuated();
+      const cl = root.querySelector<HTMLElement>('#costLine');
+      if (cl) {
+        const cost = planCost(level, plan);
+        cl.textContent = t('budget.line', { cost, budget: level.budget as number }) + (cost > (level.budget as number) ? ` ${t('budget.over')}` : '');
+        cl.classList.toggle('bad', cost > (level.budget as number));
+      }
+      const sigKey = Object.values(sig).join();
+      if (playing && sigKey !== lastSig) sound.tick();
+      lastSig = sigKey;
+      if (m.conflicts > lastRisk) sound.horn();
+      lastRisk = m.conflicts;
       const b = getBest(level.id, difficulty);
       $('bestLine').textContent = b ? t('result.best', { n: b.stars, delay: fmtNumber(b.delay) }) : '';
       drawChart(chart, history, level.duration, thr[0]);
@@ -356,9 +398,14 @@ export function mountApp(root: HTMLElement): void {
       $('callB').textContent = `${t('act.call', { phase: phaseName(st.phase) })}: ${zoneOccupied(world, active, zone) ? t('act.callYes') : t('act.callNo')}`;
     }
 
+    const scoreNow = () => {
+      const m = getMetrics(world);
+      return level.peds ? m.score : m.meanDelay;
+    };
+
     function stepOnce(): void {
       step(world);
-      if (world.ticks % 50 === 0) history.push([world.time, getMetrics(world).meanDelay]);
+      if (world.ticks % 50 === 0) history.push([world.time, scoreNow()]);
       if (world.time >= level.duration) finish();
     }
 
@@ -366,14 +413,17 @@ export function mountApp(root: HTMLElement): void {
       if (finished) return;
       finished = true;
       playing = false;
-      history.push([world.time, getMetrics(world).meanDelay]);
+      history.push([world.time, scoreNow()]);
       const ev = evaluate(level, plan, level.seeds, difficulty);
-      const stars = starsFor(thr, ev.meanDelay, ev.conflicts);
+      const stars = starsFor(thr, ev.meanDelay, ev.conflicts, ev.overBudget);
       const best = saveBest(level.id, difficulty, { stars, delay: ev.meanDelay });
       const key = pickExplain(level.explain, {
         ...(plan as unknown as Record<string, number>),
         stars, served: ev.served, delay: ev.meanDelay, conflicts: ev.conflicts,
       });
+      sound.stars(stars);
+      const reaction = ev.conflicts > 0 ? 'reaction.unsafe' : ev.overBudget ? 'reaction.budget' : `reaction.${stars}`;
+      $('resReaction').textContent = t(reaction);
       $('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       $('resStars').setAttribute('aria-label', t('result.stars', { n: stars }));
       $('resSummary').textContent = t('result.summary', { runs: ev.runs.length, delay: fmtNumber(ev.meanDelay), los: ev.los });
@@ -386,7 +436,7 @@ export function mountApp(root: HTMLElement): void {
       $('resRisk').textContent = ev.conflicts > 0 ? t('result.risk', { n: ev.conflicts }) : '';
       $('resExplain').textContent = t(key);
       $('resBest').textContent = t('result.best', { n: best.stars, delay: fmtNumber(best.delay) });
-      const next = LEVELS.find((l) => l.id === level.id + 1);
+      const next = LEVELS[LEVELS.indexOf(level) + 1];
       const canNext = stars >= 1 && !!next;
       $<HTMLButtonElement>('next').hidden = !canNext;
       $('result').hidden = false;
@@ -395,6 +445,7 @@ export function mountApp(root: HTMLElement): void {
     }
 
     function reset(): void {
+      lastRisk = 0;
       world = createWorld(level, level.seeds[0], plan);
       history = [[0, 0]];
       playing = false;
@@ -448,7 +499,7 @@ export function mountApp(root: HTMLElement): void {
       reset();
       root.querySelector<HTMLElement>('input[type=range], [data-ctl]')?.focus();
     });
-    $('next').addEventListener('click', () => go({ name: 'level', id: level.id + 1 }));
+    $('next').addEventListener('click', () => go({ name: 'level', id: LEVELS[LEVELS.indexOf(level) + 1].id }));
     $('printAgain')?.addEventListener('click', () => window.print());
     $('menu').addEventListener('click', () => go({ name: 'menu' }));
     $('finish').addEventListener('click', () => {

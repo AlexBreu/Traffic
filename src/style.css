@@ -134,3 +134,11 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 
   .result { position: static; background: none; padding: 0; display: block !important; }
   .resultBox { box-shadow: none; max-height: none; overflow: visible; }
 }
+
+.story { background: #f6f1e4; border-left: 4px solid #b36b00; padding: 8px 10px; border-radius: 6px; font-style: italic; }
+.cost { font-weight: 700; color: var(--ok); }
+.cost.bad { color: #a4161a; }
+.snd button { min-width: 0; padding: 6px 10px; font-size: .85rem; }
+
+.chapter { display: grid; gap: 8px; margin-top: 10px; }
+.chapter h3 { font-size: 1.15rem; }

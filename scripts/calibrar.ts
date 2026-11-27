@@ -5,7 +5,8 @@ import { DEFAULT_SETTINGS, evaluate, starsFor, type Difficulty, type LevelJson, 
 import { CONTROLS, LEVELS } from '../src/levels';
 
 /** Multiplicadores de los umbrales (3★, 2★, 1★) sobre el mejor plan hallado; Hobbie conserva los suyos. */
-const MULT: Record<'entusiasta' | 'profesional', number[]> = {
+const MULT: Record<Difficulty, number[]> = {
+  hobbie: [1.3, 1.7, 2.5],
   entusiasta: [1.12, 1.35, 1.8],
   profesional: [1.05, 1.2, 1.5],
 };
@@ -14,7 +15,8 @@ const HOBBIE_SOLUTION: Record<number, Partial<Settings>> = {
   5: { mode: 1 }, 6: { maxGreen: 30 }, 7: { leftNS: 1, leftEW: 0 }, 8: { split: 65 },
 };
 
-const cost = (e: { meanDelay: number; conflicts: number }) => (e.conflicts > 0 ? 1e6 + e.conflicts : e.meanDelay);
+const cost = (e: { meanDelay: number; conflicts: number; overBudget: boolean }) =>
+  e.overBudget ? 1e7 : e.conflicts > 0 ? 1e6 + e.conflicts : e.meanDelay;
 
 function search(level: LevelJson, tier: Difficulty, start: Partial<Settings>) {
   const ids = level.controls[tier] ?? [];
@@ -56,7 +58,8 @@ for (const arg of process.argv.slice(2)) {
     const full = { ...level.defaults, ...picked };
     const optimum = evaluate(level, full, level.seeds, tier);
     json.optimum[tier] = { settings: picked, delay: optimum.meanDelay };
-    if (tier !== 'hobbie') {
+    // Hobbie conserva sus umbrales hechos a mano; un nivel nuevo (umbrales en 0) los toma de la búsqueda.
+    if (tier !== 'hobbie' || json.stars.hobbie?.[0] === 0) {
       const best = optimum.meanDelay;
       const base = evaluate(level, {}, level.seeds, tier);
       let th = MULT[tier].map((m) => Math.round(best * m * 10) / 10);
@@ -66,7 +69,7 @@ for (const arg of process.argv.slice(2)) {
         th = th.map((t) => Math.round(t * k * 10) / 10);
       }
       json.stars[tier] = th;
-      const st = starsFor(th, optimum.meanDelay, optimum.conflicts);
+      const st = starsFor(th, optimum.meanDelay, optimum.conflicts, optimum.overBudget);
       console.log(`L${id} ${tier}: mejor ${best.toFixed(1)} (${JSON.stringify(picked)}) riesgo ${optimum.conflicts} umbrales ${th} -> ${st}★; defecto ${base.meanDelay.toFixed(1)} riesgo ${base.conflicts}`);
     } else {
       console.log(`L${id} hobbie: mejor ${optimum.meanDelay.toFixed(1)} ${JSON.stringify(picked)} (umbrales vigentes ${json.stars.hobbie})`);

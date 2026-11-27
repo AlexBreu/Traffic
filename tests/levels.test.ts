@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTROLS, LEVELS } from '../src/levels';
+import { CONTROLS, LEVELS, LEVEL_CHAPTER } from '../src/levels';
 import { createWorld, evaluate, getMetrics, runFor, starsFor, DEFAULT_SETTINGS, type Settings } from '../src/sim';
 import { check, pickExplain } from '../src/ui/explain';
 import es from '../src/i18n/es.json';
@@ -14,6 +14,7 @@ const SOLUTION: Record<number, Partial<Settings>> = {
   6: { maxGreen: 30 },
   7: { leftNS: 1, leftEW: 0 },
   8: { split: 65 },
+  9: { pedMode: 1, walk: 7 },
 };
 
 const stars = (id: number, s: Partial<Settings>) => {
@@ -57,8 +58,11 @@ describe.each(LEVELS.map((l) => [l.id, l] as const))('nivel %i', (id, level) => 
 });
 
 describe('campaña', () => {
-  it('los niveles están numerados 1..n sin huecos', () => {
-    expect(LEVELS.map((l) => l.id)).toEqual(LEVELS.map((_, i) => i + 1));
+  it('los ids son únicos, cada nivel tiene capítulo y los capítulos no retroceden', () => {
+    expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
+    const ch = LEVELS.map((l) => LEVEL_CHAPTER[l.id]);
+    for (const c of ch) expect(c).toBeGreaterThanOrEqual(1);
+    for (let i = 1; i < ch.length; i++) expect(ch[i]).toBeGreaterThanOrEqual(ch[i - 1]);
   });
   it('M4: el actuado no da más demora que el fijo con demanda asimétrica', () => {
     const l5 = LEVELS.find((l) => l.id === 5)!;

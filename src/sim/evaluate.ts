@@ -1,4 +1,5 @@
 import { createWorld, getMetrics, runFor, losFromDelay } from './world';
+import { overBudget } from './cost';
 import type { Difficulty, LevelJson, Metrics, Settings } from './types';
 
 /**
@@ -20,6 +21,8 @@ export interface Evaluation {
   /** Menor proporción de vehículos atendidos entre las corridas. */
   served: number;
   los: Metrics['los'];
+  /** El plan cuesta más que el presupuesto del nivel. */
+  overBudget: boolean;
   runs: Metrics[];
   /** Resultado por escenario, para el informe. */
   byScenario: { scale: number; meanDelay: number; conflicts: number; served: number; maxQueue: number; stops: number; los: Metrics['los'] }[];
@@ -38,7 +41,7 @@ export function evaluate(
       runFor(w, level.duration);
       return getMetrics(w);
     });
-    const meanDelay = runs.reduce((a, m) => a + m.meanDelay, 0) / runs.length;
+    const meanDelay = runs.reduce((a, m) => a + m.score, 0) / runs.length;
     return {
       scale,
       runs,
@@ -56,13 +59,14 @@ export function evaluate(
     conflicts: byScenario.reduce((a, b) => a + b.conflicts, 0),
     served: Math.min(...byScenario.map((b) => b.served)),
     los: losFromDelay(meanDelay),
+    overBudget: overBudget(level, settings),
     runs: byScenario.flatMap((b) => b.runs),
     byScenario: byScenario.map(({ runs: _r, ...rest }) => rest),
   };
 }
 
-export function starsFor(thresholds: number[], delay: number, conflicts: number): number {
+export function starsFor(thresholds: number[], delay: number, conflicts: number, over = false): number {
   const stars = delay <= thresholds[0] ? 3 : delay <= thresholds[1] ? 2 : delay <= thresholds[2] ? 1 : 0;
-  // Un plan inseguro (eventos de riesgo) no aprueba el nivel: 0 estrellas.
-  return conflicts > 0 ? 0 : stars;
+  // Un plan inseguro (eventos de riesgo) o que se pasa del presupuesto no aprueba el nivel: 0 estrellas.
+  return conflicts > 0 || over ? 0 : stars;
 }

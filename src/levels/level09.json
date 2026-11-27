@@ -1,0 +1,162 @@
+{
+  "id": 9,
+  "i18n": "level9",
+  "concept": "pedestrians",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 250,
+    "E": 250,
+    "S": 250,
+    "W": 250
+  },
+  "defaults": {
+    "cycle": 60,
+    "walk": 7,
+    "pedGreen": 12,
+    "pedMode": 0
+  },
+  "controls": {
+    "hobbie": [
+      "pedMode",
+      "walk"
+    ],
+    "entusiasta": [
+      "pedMode",
+      "walk",
+      "cycle"
+    ],
+    "profesional": [
+      "pedMode",
+      "walk",
+      "pedGreen",
+      "cycle",
+      "split"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      28.7,
+      37.5,
+      55.2
+    ],
+    "entusiasta": [
+      19.2,
+      23.1,
+      30.8
+    ],
+    "profesional": [
+      21.3,
+      24.4,
+      30.5
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level9.explain.good"
+    },
+    {
+      "when": "pedMode==0 and walk>=14",
+      "key": "level9.explain.walklong"
+    },
+    {
+      "when": "pedMode==0 and walk<=4",
+      "key": "level9.explain.walkshort"
+    },
+    {
+      "when": "pedMode==0",
+      "key": "level9.explain.concurrent"
+    },
+    {
+      "when": "cycle>=75",
+      "key": "level9.explain.cycle"
+    },
+    {
+      "when": "pedMode==1",
+      "key": "level9.explain.exclusive"
+    },
+    {
+      "key": "level9.explain.good"
+    }
+  ],
+  "turns": {
+    "N": {
+      "L": 0,
+      "T": 0.65,
+      "R": 0.35
+    },
+    "E": {
+      "L": 0,
+      "T": 0.65,
+      "R": 0.35
+    },
+    "S": {
+      "L": 0,
+      "T": 0.65,
+      "R": 0.35
+    },
+    "W": {
+      "L": 0,
+      "T": 0.65,
+      "R": 0.35
+    }
+  },
+  "peds": {
+    "demand": {
+      "N": 700,
+      "E": 700,
+      "S": 700,
+      "W": 700
+    }
+  },
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "pedMode": 1,
+        "walk": 7
+      },
+      "delay": 22.07563342178843
+    },
+    "entusiasta": {
+      "settings": {
+        "pedMode": 1,
+        "walk": 7,
+        "cycle": 40
+      },
+      "delay": 17.1166290422158
+    },
+    "profesional": {
+      "settings": {
+        "pedMode": 1,
+        "walk": 7,
+        "pedGreen": 18,
+        "cycle": 50,
+        "split": 50
+      },
+      "delay": 20.304885562168117
+    }
+  }
+}

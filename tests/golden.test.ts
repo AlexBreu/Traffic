@@ -24,6 +24,8 @@ const GOLDEN: [number, string, Partial<Settings>, number, number][] = [
   [7, 'sol', {"leftNS": 1, "leftEW": 0}, 36.800509761315965, 0],
   [8, 'def', {}, 22.412702809285367, 0],
   [8, 'sol', {"split": 65}, 16.797845417287473, 0],
+  [9, 'def', {}, 21.25053833009914, 2],
+  [9, 'sol', {"pedMode": 1, "walk": 7}, 22.07563342178843, 0],
 ];
 
 describe('valores dorados de los niveles', () => {
