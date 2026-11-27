@@ -1,10 +1,11 @@
 import es from './es.json';
-import nl from './nl.json';
 
-export type Locale = 'es' | 'nl';
-export const LOCALES: Locale[] = ['es', 'nl'];
-const dicts: Record<Locale, Record<string, string>> = { es, nl };
-const NUMBER_LOCALE: Record<Locale, string> = { es: 'es-MX', nl: 'nl-NL' };
+// El neerlandés está archivado en docs/archivo/nl.json hasta que termine el juego; para volver a
+// activarlo hay que devolverlo aquí, agregar 'nl' a LOCALES y mantener los textos nuevos en los dos.
+export type Locale = 'es';
+export const LOCALES: Locale[] = ['es'];
+const dicts: Record<Locale, Record<string, string>> = { es };
+const NUMBER_LOCALE: Record<Locale, string> = { es: 'es-MX' };
 const STORE = 'traffic.locale.v1';
 
 let current: Locale = 'es';
@@ -31,8 +32,8 @@ export function initLocale(): Locale {
   } catch {
     /* sin almacenamiento */
   }
-  if (!l && typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('nl')) l = 'nl';
-  setLocale(l === 'nl' ? 'nl' : 'es');
+  void l;
+  setLocale('es');
   return current;
 }
 

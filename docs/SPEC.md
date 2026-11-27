@@ -154,7 +154,7 @@ Tiempo fijo · actuado (detectores) · adaptativo local · prioridad a ambulanci
 - **Repo:** `AlexBreu/Traffic`, público.
 - **Licencia:** MIT. El código es abierto.
 - **Hosting:** GitHub Pages, publicado con una GitHub Action (`.github/workflows/pages.yml`). Decidido por ahora; dominio propio queda para M8.
-- **Idiomas:** `es` y `nl` (neerlandés). `en` queda para M8. La traducción al neerlandés la hizo Claude con terminología de tránsito (geeltijd, groentijd, verliestijd, voertuigafhankelijke regeling) y **necesita revisión de un hablante nativo**.
+- **Idiomas:** solo `es` (2026-11-27: el neerlandés se **quitó del juego** hasta que termine; sus textos están archivados en `docs/archivo/nl.json` y se revisarán con un hablante nativo al reactivarlo). `en` queda para M8. **Nota:** los textos nuevos ya no se traducen; al reactivar `nl` habrá que traducir lo que se agregó después del archivo. La traducción al neerlandés la hizo Claude con terminología de tránsito (geeltijd, groentijd, verliestijd, voertuigafhankelijke regeling) y **necesita revisión de un hablante nativo**.
 
 ### Ambigüedades anotadas (no se adivinó, se tomó la opción mínima)
 

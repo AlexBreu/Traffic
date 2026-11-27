@@ -3,7 +3,6 @@ import { CONTROLS, LEVELS } from '../src/levels';
 import { createWorld, evaluate, getMetrics, runFor, starsFor, DEFAULT_SETTINGS, type Settings } from '../src/sim';
 import { check, pickExplain } from '../src/ui/explain';
 import es from '../src/i18n/es.json';
-import nl from '../src/i18n/nl.json';
 
 /** Un plan que debe dar 3 estrellas en cada nivel (calibrado con `npm run barrido`). */
 const SOLUTION: Record<number, Partial<Settings>> = {
@@ -38,14 +37,13 @@ describe.each(LEVELS.map((l) => [l.id, l] as const))('nivel %i', (id, level) => 
     expect(stars(id, {})).toBe(0);
     expect(stars(id, SOLUTION[id])).toBe(3);
   });
-  it('umbrales de estrellas ordenados y todos los textos existen en es y nl', () => {
+  it('umbrales de estrellas ordenados y todos los textos existen en es', () => {
     const [a, b, c] = level.stars.hobbie!;
     expect(a).toBeLessThan(b);
     expect(b).toBeLessThan(c);
     const keys = [level.i18n + '.name', level.i18n + '.concept', level.i18n + '.intro', level.i18n + '.goal', ...level.explain.map((r) => r.key)];
     for (const k of keys) {
       expect((es as Record<string, string>)[k], k).toBeTruthy();
-      expect((nl as Record<string, string>)[k], k).toBeTruthy();
     }
     expect(level.explain[level.explain.length - 1].when).toBeUndefined();
   });
@@ -103,13 +101,6 @@ describe('reglas de "¿Qué pasó?"', () => {
 });
 
 describe('i18n', () => {
-  it('es.json y nl.json tienen exactamente las mismas claves', () => {
-    expect(Object.keys(nl).sort()).toEqual(Object.keys(es).sort());
-  });
-  it('los textos con variables usan las mismas variables en los dos idiomas', () => {
-    const vars = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
-    for (const k of Object.keys(es)) expect(vars((nl as Record<string, string>)[k]), k).toBe(vars((es as Record<string, string>)[k]));
-  });
   it('cada control tiene etiqueta y ayuda', () => {
     for (const [id, def] of Object.entries(CONTROLS)) {
       expect((es as Record<string, string>)[`control.${id}.label`], id).toBeTruthy();

@@ -24,9 +24,9 @@ export function mountApp(root: HTMLElement): void {
     unlockAll || l.id === LEVELS[0].id || (getBest(l.id - 1, DIFFICULTY)?.stars ?? 0) >= 1;
 
   function header(back: boolean): string {
-    const langs = LOCALES.map(
-      (l) => `<button data-lang="${l}" aria-pressed="${l === getLocale()}" lang="${l}">${t('lang.' + l)}</button>`,
-    ).join('');
+    const langs = LOCALES.length > 1
+      ? LOCALES.map((l) => `<button data-lang="${l}" aria-pressed="${l === getLocale()}" lang="${l}">${t('lang.' + l)}</button>`).join('')
+      : '';
     return `<header class="top">
       <div>
         <h1>${t('app.title')}</h1>
@@ -34,7 +34,7 @@ export function mountApp(root: HTMLElement): void {
       </div>
       <div class="topRight">
         ${back ? `<button id="toMenu">← ${t('menu.back')}</button>` : ''}
-        <div class="row lang" role="group" aria-label="${t('lang.label')}">${langs}</div>
+        ${langs ? `<div class="row lang" role="group" aria-label="${t('lang.label')}">${langs}</div>` : ''}
         <span class="badge">${t('app.maqueta')}</span>
       </div>
     </header>`;
