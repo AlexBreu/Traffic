@@ -2,7 +2,7 @@ import { fmtNumber, getLocale, initLocale, LOCALES, setLocale, t, type Locale } 
 import { CONTROLS, LEVELS } from '../levels';
 import { createRenderer } from '../render/canvas';
 import {
-  createWorld, DEFAULT_SETTINGS, DETECTOR_ZONE, evaluate, getMetrics, starsFor, step, zoneOccupied, DT,
+  createWorld, DEFAULT_SETTINGS, DETECTOR_ZONE, evaluate, getMetrics, phasesOf, starsFor, step, zoneOccupied, DT,
   type LevelJson, type Settings, type World,
 } from '../sim';
 import { drawChart } from './chart';
@@ -219,9 +219,9 @@ export function mountApp(root: HTMLElement): void {
     bindHeader();
 
     const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
-    const renderer = createRenderer($<HTMLCanvasElement>('map'));
+    const renderer = createRenderer($<HTMLCanvasElement>('map'), level);
     const chart = $<HTMLCanvasElement>('chart');
-    const phaseName = (i: number) => t(i === 0 ? 'phase.ns' : 'phase.ew');
+    const phaseName = (i: number) => t(phasesOf(level, plan)[i].name);
 
     function updateUi(): void {
       const m = getMetrics(world);
@@ -242,10 +242,10 @@ export function mountApp(root: HTMLElement): void {
         finished ? t('btn.play') : playing ? t('btn.pause') : world.ticks > 0 ? t('btn.resume') : t('btn.play');
       $('status').textContent = finished ? t('status.done') : playing ? t('status.running') : t('status.paused');
       const sig = world.intersection.signals;
-      $('signals').innerHTML = [0, 1]
-        .map((i) => {
-          const a = level.phases[i][0];
-          return `<span class="chip ${sig[a]}"><i></i>${phaseName(i)}: ${t('signal.' + sig[a])}</span>`;
+      $('signals').innerHTML = phasesOf(level, plan)
+        .map((p, i) => {
+          const sg = sig[p.groups[0]];
+          return `<span class="chip ${sg}"><i></i>${phaseName(i)}: ${t('signal.' + sg)}</span>`;
         })
         .join('');
       updateActuated();

@@ -1,7 +1,9 @@
+import type { Geometry } from './geometry';
 export type Approach = 'N' | 'E' | 'S' | 'W';
 export const APPROACHES: readonly Approach[] = ['N', 'E', 'S', 'W'];
 export type Signal = 'green' | 'yellow' | 'red';
-export type SignalCommands = Record<Approach, Signal>;
+/** Estado de cada grupo semafórico (una rama, o su flecha izquierda: NL, SL, EL, WL). */
+export type SignalCommands = Record<string, Signal>;
 
 export type Difficulty = 'hobbie' | 'entusiasta' | 'profesional';
 
@@ -21,9 +23,17 @@ export interface LevelJson {
   duration: number;
   /** Semillas fijas del reto: el puntaje es el promedio de estas corridas. */
   seeds: number[];
-  geometry: { approach: number; box: number; exit: number };
+  geometry: { approach: number; box: number; exit: number; /** Ancho de carril (m), 4 por defecto. */ laneWidth?: number };
+  /** Ramas del cruce (por defecto las cuatro). Un cruce en T omite una. */
+  legs?: Approach[];
+  /** Carriles de cada rama, del eje hacia la derecha; cada uno lista los movimientos que admite (L, T, R). Por defecto un carril compartido. */
+  layout?: Partial<Record<Approach, string[]>>;
+  /** Proporción de vueltas por rama (suman 1). Sin ella, todos van de frente. */
+  turns?: Partial<Record<Approach, { L: number; T: number; R: number }>>;
   /** Grupos de ramas que reciben verde juntas, una fila por fase. */
   phases: Approach[][];
+  /** Habilita las flechas izquierdas (NL, SL, EL, WL) y las fases protegidas según la configuración. */
+  leftTurns?: boolean;
   /** Flujo de llegada por rama, veh/h (si no hay `periods`). */
   demand: Record<Approach, number>;
   /** Demanda por periodos (hora pico). Si existe, sustituye a `demand`. */
@@ -50,6 +60,11 @@ export interface Settings {
   split2: number;
   yellow: number;
   allRed: number;
+  /** Giro izquierdo de N-S y de E-O: 0 permitido (cede el paso), 1 protegido (flecha propia). */
+  leftNS: number;
+  leftEW: number;
+  /** Verde de cada flecha izquierda (s). */
+  leftGreen: number;
   /** 0 = tiempo fijo, 1 = actuado. */
   mode: number;
   /** 0 = lazo (corto), 1 = cámara (largo). */
@@ -67,6 +82,9 @@ export const DEFAULT_SETTINGS: Settings = {
   split2: 50,
   yellow: 3.5,
   allRed: 1,
+  leftNS: 0,
+  leftEW: 0,
+  leftGreen: 8,
   mode: 0,
   detector: 1,
   minGreen: 8,
@@ -77,6 +95,15 @@ export const DEFAULT_SETTINGS: Settings = {
 export interface Vehicle {
   id: number;
   approach: Approach;
+  /** Carril (p. ej. 'N0') y movimiento elegido al llegar. */
+  lane: string;
+  move: 'L' | 'T' | 'R';
+  /** Ya aceptó un hueco para girar a la izquierda: no se detiene a medio cruce. */
+  committed: boolean;
+  /** Hueco crítico base (s) con el que acepta cruzar frente al tráfico opuesto. */
+  tcrit0: number;
+  /** Segundos que lleva esperando un hueco con verde. */
+  waited: number;
   /** Posición del parachoques delantero respecto a la línea de alto (m). Negativa antes de la línea. */
   x: number;
   /** Posición del paso anterior, para que el render interpole. */
@@ -122,13 +149,17 @@ export interface World {
   ticks: number;
   time: number;
   nextId: number;
+  /** RNG aparte para elegir vueltas y huecos: no toca el flujo de llegadas. */
+  moveRng: { s: number };
+  gapRng: { s: number };
+  geo: Geometry;
   nextArrival: Record<Approach, number>;
-  pending: Record<Approach, number[]>;
-  lanes: Record<Approach, Vehicle[]>;
+  pending: Record<string, { t: number; move: 'L' | 'T' | 'R' }[]>;
+  lanes: Record<string, Vehicle[]>;
+  /** Pares de vehículos en conflicto activos (para contar eventos nuevos). */
+  pairs: Set<string>;
   intersection: Intersection;
   stats: Stats;
-  /** Hay vehículos de fases distintas en la caja ahora mismo. */
-  inConflict: boolean;
 }
 
 export interface Metrics {

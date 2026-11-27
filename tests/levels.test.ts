@@ -13,6 +13,7 @@ const SOLUTION: Record<number, Partial<Settings>> = {
   4: { split1: 70, split2: 30 },
   5: { mode: 1 },
   6: { maxGreen: 30 },
+  7: { leftNS: 1, leftEW: 0 },
 };
 
 const stars = (id: number, s: Partial<Settings>) => {

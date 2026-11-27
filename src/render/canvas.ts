@@ -1,11 +1,7 @@
-import { APPROACHES, DETECTOR_ZONE, zoneOccupied, type Approach, type Signal, type Vehicle, type World } from '../sim';
-
-/** Radio de mundo visible alrededor del cruce (m). */
-const VIEW = 80;
-/** Dirección de avance de cada rama en pantalla (y hacia abajo). */
-const DIR: Record<Approach, [number, number]> = { N: [0, 1], E: [-1, 0], S: [0, -1], W: [1, 0] };
-/** Lado derecho de la marcha (se conduce por la derecha). */
-const RIGHT: Record<Approach, [number, number]> = { N: [-1, 0], E: [0, -1], S: [1, 0], W: [0, 1] };
+import {
+  DETECTOR_ZONE, DIR, geometryOf, groupsOf, phasesOf, pointAt, rightOf, zoneOccupied,
+  type Leg, type LevelJson, type Signal, type Vehicle, type World,
+} from '../sim';
 
 const CAR_COLORS = ['#d9480f', '#1c7ed6', '#f08c00', '#7048e8', '#0b7285', '#c2255c', '#2f9e44', '#495057'];
 const SIGNAL_COLOR: Record<Signal, string> = { green: '#2fb344', yellow: '#fcc419', red: '#e03131' };
@@ -23,19 +19,24 @@ export interface Renderer {
   resize(): void;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement): Renderer {
+/** Dibuja el cruce a partir de la geometría pura de sim/ (carriles, trayectorias y grupos semafóricos). */
+export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Renderer {
   const ctx = canvas.getContext('2d')!;
+  const geo = geometryOf(level);
+  const W = geo.laneWidth;
+  const H = geo.half;
+  /** Radio de mundo visible alrededor del cruce (m). */
+  const VIEW = 74 + H;
+  const kOf = (leg: Leg) => geo.lanesOfLeg[leg].length;
+  const halfV = Math.max(kOf('N'), kOf('S'), 1) * W; // semianchura de la calle N-S
+  const halfH = Math.max(kOf('E'), kOf('W'), 1) * W; // semianchura de la calle E-O
   let bg: HTMLCanvasElement | null = null;
-  let px = 1; // píxeles de lienzo por metro
+  let px = 1;
   let size = 720;
-  const road = 8; // ancho de calzada (m): dos carriles de 4 m
-  const BOX_HALF = 6; // la caja del cruce (12 m) incluye los pasos peatonales
-  const laneOff = road / 4;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const css = canvas.clientWidth || 720;
-    size = Math.round(css * dpr);
+    size = Math.round((canvas.clientWidth || 720) * dpr);
     canvas.width = size;
     canvas.height = size;
     px = size / (2 * VIEW);
@@ -43,6 +44,64 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   }
 
   const c = () => size / 2;
+  /** Punto del mundo (m desde el centro) a lienzo. */
+  const sx = (x: number) => c() + x * px;
+  const sy = (y: number) => c() + y * px;
+
+  /** Rectángulo en coordenadas de una rama: along desde el centro hacia afuera, lat a la derecha de la entrada. */
+  function legRect(g: CanvasRenderingContext2D, leg: Leg, a0: number, a1: number, l0: number, l1: number) {
+    const d = DIR[leg];
+    const r = rightOf(d);
+    // along crece hacia afuera: posición = -d*along + r*lat
+    const pts = [[a0, l0], [a1, l0], [a1, l1], [a0, l1]].map(([al, la]) => [sx(-d[0] * al + r[0] * la), sy(-d[1] * al + r[1] * la)]);
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill();
+  }
+
+  function arrowGlyph(g: CanvasRenderingContext2D, x: number, y: number, angle: number, moves: string) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.strokeStyle = 'rgba(255,255,255,.85)';
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.lineWidth = Math.max(1.2, 0.35 * px);
+    const L = 2.2 * px;
+    const head = (tx: number, ty: number, ang: number) => {
+      g.save();
+      g.translate(tx, ty);
+      g.rotate(ang);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(-0.8 * px, 0.9 * px);
+      g.lineTo(0.8 * px, 0.9 * px);
+      g.closePath();
+      g.fill();
+      g.restore();
+    };
+    // Sistema local: +x avanza hacia el cruce; "arriba" de la pantalla local es la izquierda del conductor.
+    g.beginPath();
+    g.moveTo(-L, 0);
+    g.lineTo(moves.includes('T') ? L * 0.6 : 0, 0);
+    g.stroke();
+    if (moves.includes('T')) head(L * 0.6, 0, Math.PI / 2);
+    if (moves.includes('L')) {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(L * 0.5, -L * 0.7);
+      g.stroke();
+      head(L * 0.5, -L * 0.7, Math.PI / 2 - 0.9);
+    }
+    if (moves.includes('R')) {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(L * 0.5, L * 0.7);
+      g.stroke();
+      head(L * 0.5, L * 0.7, Math.PI / 2 + 0.9);
+    }
+    g.restore();
+  }
 
   function renderBackground(): HTMLCanvasElement {
     const off = document.createElement('canvas');
@@ -50,26 +109,24 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     off.height = size;
     const g = off.getContext('2d')!;
     const m = (v: number) => v * px;
-    const half = road / 2;
-    // Manzanas
     g.fillStyle = '#cfe8b8';
     g.fillRect(0, 0, size, size);
-    const blocks: [number, number][] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    // Manzanas en los cuatro cuadrantes.
     let seed = 1;
-    for (const [sx, sy] of blocks) {
-      const x0 = c() + (sx > 0 ? m(half + 5) : -m(VIEW));
-      const y0 = c() + (sy > 0 ? m(half + 5) : -m(VIEW));
-      const w = m(VIEW - half - 5);
-      // acera
+    for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x0 = c() + (qx > 0 ? m(halfV + 5) : -m(VIEW));
+      const y0 = c() + (qy > 0 ? m(halfH + 5) : -m(VIEW));
+      const wx = m(VIEW - halfV - 5);
+      const wy = m(VIEW - halfH - 5);
       g.fillStyle = '#e9e2d2';
-      g.fillRect(x0, y0, w, w);
-      const park = (sx === -1 && sy === 1) || (sx === 1 && sy === -1);
+      g.fillRect(x0, y0, wx, wy);
+      const park = qx * qy === -1;
       if (park) {
         g.fillStyle = '#9fd18a';
-        g.fillRect(x0 + m(3), y0 + m(3), w - m(6), w - m(6));
+        g.fillRect(x0 + m(3), y0 + m(3), wx - m(6), wy - m(6));
         for (let i = 0; i < 26; i++) {
-          const tx = x0 + m(8) + hash(seed++) * (w - m(16));
-          const ty = y0 + m(8) + hash(seed++) * (w - m(16));
+          const tx = x0 + m(8) + hash(seed++) * (wx - m(16));
+          const ty = y0 + m(8) + hash(seed++) * (wy - m(16));
           const r = m(3 + hash(seed++) * 3);
           g.fillStyle = 'rgba(0,0,0,.12)';
           g.beginPath(); g.arc(tx + r * 0.25, ty + r * 0.3, r, 0, 7); g.fill();
@@ -79,127 +136,146 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       } else {
         const cols = ['#f4a261', '#e9c46a', '#8ecae6', '#cdb4db', '#f28482', '#b5d99c'];
         const n = 3;
-        const cell = (w - m(8)) / n;
+        const cw = (wx - m(8)) / n;
+        const ch = (wy - m(8)) / n;
         for (let i = 0; i < n; i++) {
           for (let j = 0; j < n; j++) {
             if (hash(seed++) < 0.15) continue;
-            const bx = x0 + m(4) + i * cell + m(1.5);
-            const by = y0 + m(4) + j * cell + m(1.5);
+            const bx = x0 + m(4) + i * cw + m(1.5);
+            const by = y0 + m(4) + j * ch + m(1.5);
             g.fillStyle = 'rgba(0,0,0,.14)';
-            g.fillRect(bx + m(1.5), by + m(1.5), cell - m(3), cell - m(3));
+            g.fillRect(bx + m(1.5), by + m(1.5), cw - m(3), ch - m(3));
             g.fillStyle = cols[Math.floor(hash(seed++) * cols.length)];
-            g.fillRect(bx, by, cell - m(3), cell - m(3));
+            g.fillRect(bx, by, cw - m(3), ch - m(3));
             g.fillStyle = 'rgba(255,255,255,.35)';
-            g.fillRect(bx + m(2), by + m(2), cell - m(7), m(1.2));
+            g.fillRect(bx + m(2), by + m(2), cw - m(7), m(1.2));
           }
         }
       }
     }
-    // Calzadas
+    // Calzadas: cada rama de su semianchura (carriles × ancho), más la caja del cruce.
     g.fillStyle = '#3d4350';
-    g.fillRect(c() - m(half), 0, m(road), size);
-    g.fillRect(0, c() - m(half), size, m(road));
-    // Marcas centrales (doble línea amarilla) fuera de la caja
-    g.strokeStyle = '#f2c230';
-    g.lineWidth = Math.max(1, m(0.35));
-    for (const o of [-0.35, 0.35]) {
-      g.beginPath();
-      g.moveTo(c() + m(o), 0); g.lineTo(c() + m(o), c() - m(half));
-      g.moveTo(c() + m(o), c() + m(half)); g.lineTo(c() + m(o), size);
-      g.moveTo(0, c() + m(o)); g.lineTo(c() - m(half), c() + m(o));
-      g.moveTo(c() + m(half), c() + m(o)); g.lineTo(size, c() + m(o));
-      g.stroke();
+    for (const leg of geo.legs) legRect(g, leg, 0, VIEW + 5, -kOf(leg) * W, kOf(leg) * W);
+    g.fillRect(sx(-halfV), sy(-halfH), m(2 * halfV), m(2 * halfH));
+    for (const leg of geo.legs) {
+      // Doble línea amarilla en el eje y rayas de carril.
+      g.fillStyle = '#f2c230';
+      legRect(g, leg, H, VIEW + 5, -0.5, -0.1);
+      legRect(g, leg, H, VIEW + 5, 0.1, 0.5);
+      g.fillStyle = 'rgba(255,255,255,.75)';
+      for (const side of [1, -1]) {
+        for (let i = 1; i < kOf(leg); i++) {
+          for (let a = H + 2; a < VIEW + 5; a += 6) legRect(g, leg, a, a + 3, side * i * W - 0.1, side * i * W + 0.1);
+        }
+      }
+      // Paso peatonal (dentro de la caja) y línea de alto de cada carril; las flechas pintadas.
+      g.fillStyle = '#f5f5f5';
+      const k = kOf(leg);
+      for (let l = -k * W + 0.4; l < k * W - 0.9; l += 1.4) legRect(g, leg, H - 2.0, H - 0.4, l, l + 0.7);
+      geo.lanesOfLeg[leg].forEach((id, i) => {
+        g.fillStyle = '#ffffff';
+        legRect(g, leg, H, H + 0.5, i * W + 0.15, (i + 1) * W - 0.15);
+        const d = DIR[leg];
+        const r = rightOf(d);
+        const along = H + 9;
+        const lat = (i + 0.5) * W;
+        // Sin vueltas en el nivel, el carril compartido solo muestra la flecha de frente.
+        arrowGlyph(g, sx(-d[0] * along + r[0] * lat), sy(-d[1] * along + r[1] * lat), Math.atan2(d[1], d[0]), level.turns ? geo.laneMoves[id] : 'T');
+      });
     }
-    // Pasos peatonales (dentro de la caja) y líneas de alto
-    g.fillStyle = '#f5f5f5';
-    for (let k = -half + 0.4; k < half - 0.9; k += 1.4) {
-      const a = c() + m(k);
-      g.fillRect(a, c() - m(BOX_HALF - 0.2), m(0.7), m(BOX_HALF - half - 0.5));
-      g.fillRect(a, c() + m(half + 0.3), m(0.7), m(BOX_HALF - half - 0.5));
-      g.fillRect(c() - m(BOX_HALF - 0.2), a, m(BOX_HALF - half - 0.5), m(0.7));
-      g.fillRect(c() + m(half + 0.3), a, m(BOX_HALF - half - 0.5), m(0.7));
-    }
-    g.fillStyle = '#ffffff';
-    const sl = m(0.5);
-    g.fillRect(c() - m(half), c() - m(BOX_HALF + 0.5), m(half), sl); // N
-    g.fillRect(c(), c() + m(BOX_HALF), m(half), sl); // S
-    g.fillRect(c() + m(BOX_HALF), c() - m(half), sl, m(half)); // E
-    g.fillRect(c() - m(BOX_HALF + 0.5), c(), sl, m(half)); // W
     return off;
   }
 
-  /** Posición en pantalla del centro de un vehículo. */
-  function place(a: Approach, front: number, len: number): [number, number, number] {
-    const d = DIR[a], r = RIGHT[a];
-    const along = -BOX_HALF + front - len / 2;
-    const x = c() + (d[0] * along + r[0] * laneOff) * px;
-    const y = c() + (d[1] * along + r[1] * laneOff) * px;
-    return [x, y, Math.atan2(d[1], d[0])];
-  }
-
-  function drawVehicle(v: Vehicle, alpha: number, g: CanvasRenderingContext2D) {
-    const x = v.px + (v.x - v.px) * alpha;
-    const [sx, sy, ang] = place(v.approach, x, v.len);
-    if (Math.abs(sx - c()) > c() + 30 || Math.abs(sy - c()) > c() + 30) return;
-    const L = v.len * px, W = 2.4 * px;
-    g.save();
-    g.translate(sx, sy);
-    g.rotate(ang);
-    g.fillStyle = 'rgba(0,0,0,.25)';
-    g.beginPath(); g.roundRect(-L / 2 + px * 0.3, -W / 2 + px * 0.4, L, W, W * 0.3); g.fill();
-    g.fillStyle = CAR_COLORS[v.id % CAR_COLORS.length];
-    g.beginPath(); g.roundRect(-L / 2, -W / 2, L, W, W * 0.3); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.75)';
-    g.fillRect(L * 0.1, -W * 0.38, L * 0.2, W * 0.76); // parabrisas
+  function drawVehicle(w: World, v: Vehicle, alpha: number) {
+    const path = w.geo.paths[v.lane + v.move];
+    const front = v.px + (v.x - v.px) * alpha;
+    const p = pointAt(path, front - v.len / 2);
+    const X = sx(p.x);
+    const Y = sy(p.y);
+    if (Math.abs(X - c()) > c() + 30 || Math.abs(Y - c()) > c() + 30) return;
+    const L = v.len * px;
+    const Wd = 2.4 * px;
+    ctx.save();
+    ctx.translate(X, Y);
+    ctx.rotate(p.angle);
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.roundRect(-L / 2 + px * 0.3, -Wd / 2 + px * 0.4, L, Wd, Wd * 0.3); ctx.fill();
+    ctx.fillStyle = CAR_COLORS[v.id % CAR_COLORS.length];
+    ctx.beginPath(); ctx.roundRect(-L / 2, -Wd / 2, L, Wd, Wd * 0.3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.fillRect(L * 0.1, -Wd * 0.38, L * 0.2, Wd * 0.76);
     if (v.v < 0.5) {
-      g.fillStyle = '#ff6b6b'; // luces de freno
-      g.fillRect(-L / 2, -W * 0.4, px * 0.4, W * 0.25);
-      g.fillRect(-L / 2, W * 0.15, px * 0.4, W * 0.25);
+      ctx.fillStyle = '#ff6b6b';
+      ctx.fillRect(-L / 2, -Wd * 0.4, px * 0.4, Wd * 0.25);
+      ctx.fillRect(-L / 2, Wd * 0.15, px * 0.4, Wd * 0.25);
     }
-    g.restore();
+    ctx.restore();
   }
 
-  function drawSignalHead(a: Approach, s: Signal, g: CanvasRenderingContext2D) {
-    const d = DIR[a], r = RIGHT[a];
-    // Poste a la derecha de la rama, justo antes de la línea de alto.
-    const along = -BOX_HALF - 2.5;
-    const lateral = road / 2 + 1.8;
-    const x = c() + (d[0] * along + r[0] * lateral) * px;
-    const y = c() + (d[1] * along + r[1] * lateral) * px;
-    const w = 2.6 * px, h = 6.6 * px;
-    g.save();
-    g.translate(x, y);
-    g.fillStyle = '#12161f';
-    g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, w * 0.4); g.fill();
-    const order: Signal[] = ['red', 'yellow', 'green'];
-    order.forEach((k, i) => {
-      const cy = (i - 1) * h * 0.3;
-      g.beginPath();
-      g.arc(0, cy, w * 0.34, 0, 7);
-      g.fillStyle = k === s ? SIGNAL_COLOR[k] : '#3a4152';
-      if (k === s) { g.shadowColor = SIGNAL_COLOR[k]; g.shadowBlur = px * 4; }
-      g.fill();
-      g.shadowBlur = 0;
-    });
-    g.restore();
+  /** Cabeza semafórica de un grupo: tres luces para una rama, una flecha para la flecha izquierda. */
+  function drawHead(leg: Leg, group: string, s: Signal) {
+    const d = DIR[leg];
+    const r = rightOf(d);
+    const arrow = group.length === 2;
+    const along = -H - 2.5;
+    const lateral = arrow ? -2.2 : kOf(leg) * W + 1.8;
+    const x = sx(d[0] * along + r[0] * lateral);
+    const y = sy(d[1] * along + r[1] * lateral);
+    const w = 2.6 * px;
+    const h = (arrow ? 2.8 : 6.6) * px;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#12161f';
+    ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.4); ctx.fill();
+    if (arrow) {
+      ctx.fillStyle = SIGNAL_COLOR[s];
+      ctx.shadowColor = SIGNAL_COLOR[s];
+      ctx.shadowBlur = px * 3;
+      // Flecha a la izquierda del conductor (la dirección local "arriba" tras rotar con su rumbo).
+      ctx.rotate(Math.atan2(d[1], d[0]));
+      ctx.beginPath();
+      ctx.moveTo(0, -w * 0.38);
+      ctx.lineTo(-w * 0.28, -w * 0.05);
+      ctx.lineTo(w * 0.28, -w * 0.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(-w * 0.1, -w * 0.05, w * 0.2, w * 0.4);
+    } else {
+      const order: Signal[] = ['red', 'yellow', 'green'];
+      order.forEach((k, i) => {
+        const cy = (i - 1) * h * 0.3;
+        ctx.beginPath();
+        ctx.arc(0, cy, w * 0.34, 0, 7);
+        ctx.fillStyle = k === s ? SIGNAL_COLOR[k] : '#3a4152';
+        if (k === s) {
+          ctx.shadowColor = SIGNAL_COLOR[k];
+          ctx.shadowBlur = px * 4;
+        }
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+    }
+    ctx.restore();
   }
 
-  /** Zona de detección (lazo o cámara) de las ramas, visible con el control actuado. */
+  /** Zona de detección (lazo o cámara) de cada carril, visible con el control actuado. */
   function drawDetectors(world: World) {
     const zone = DETECTOR_ZONE[world.settings.detector === 0 ? 0 : 1];
-    for (const a of APPROACHES) {
-      const d = DIR[a], r = RIGHT[a];
-      const along = -BOX_HALF - zone / 2;
-      const x = c() + (d[0] * along + r[0] * laneOff) * px;
-      const y = c() + (d[1] * along + r[1] * laneOff) * px;
+    for (const id of geo.laneIds) {
+      const leg = geo.laneLeg[id];
+      const i = Number(id.slice(1));
+      const d = DIR[leg];
+      const r = rightOf(d);
+      const along = -H - zone / 2;
+      const lat = (i + 0.5) * W;
       ctx.save();
-      ctx.translate(x, y);
+      ctx.translate(sx(d[0] * along + r[0] * lat), sy(d[1] * along + r[1] * lat));
       ctx.rotate(Math.atan2(d[1], d[0]));
-      ctx.fillStyle = zoneOccupied(world, [a], zone) ? 'rgba(47,179,68,.55)' : 'rgba(90,169,255,.28)';
+      ctx.fillStyle = zoneOccupied(world, [leg], zone) ? 'rgba(47,179,68,.55)' : 'rgba(90,169,255,.28)';
       ctx.strokeStyle = 'rgba(255,255,255,.7)';
       ctx.lineWidth = 1;
-      ctx.fillRect(-zone * px / 2, -1.7 * px, zone * px, 3.4 * px);
-      ctx.strokeRect(-zone * px / 2, -1.7 * px, zone * px, 3.4 * px);
+      ctx.fillRect((-zone * px) / 2, -(W - 0.6) * px / 2, zone * px, (W - 0.6) * px);
+      ctx.strokeRect((-zone * px) / 2, -(W - 0.6) * px / 2, zone * px, (W - 0.6) * px);
       ctx.restore();
     }
   }
@@ -209,8 +285,13 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ctx.clearRect(0, 0, size, size);
     ctx.drawImage(bg!, 0, 0);
     if (world.settings.mode === 1) drawDetectors(world);
-    for (const a of APPROACHES) for (const v of world.lanes[a]) drawVehicle(v, alpha, ctx);
-    for (const a of APPROACHES) drawSignalHead(a, world.intersection.signals[a], ctx);
+    for (const id of geo.laneIds) for (const v of world.lanes[id]) drawVehicle(world, v, alpha);
+    const active = new Set(phasesOf(level, world.settings).flatMap((p) => p.groups));
+    for (const group of groupsOf(level)) {
+      // Una flecha izquierda solo se dibuja si ese eje la tiene protegida.
+      if (group.length === 2 && !active.has(group)) continue;
+      drawHead(group[0] as Leg, group, world.intersection.signals[group]);
+    }
   }
 
   return { draw, resize };

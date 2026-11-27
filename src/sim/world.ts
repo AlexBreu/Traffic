@@ -1,11 +1,13 @@
-import { exponential } from './rng';
+import { exponential, nextRandom } from './rng';
+import { geometryOf, OPPOSITE, type Move, type Path } from './geometry';
 import { createFixedTime } from './controllers/fixed';
 import { createActuated } from './controllers/actuated';
-import { phaseIndex } from './phases';
+import { groupOfVehicle, groupsOf } from './phases';
 import {
   APPROACHES,
   type LevelJson,
   type Approach,
+  type SignalCommands,
   type Metrics,
   type Settings,
   DEFAULT_SETTINGS,
@@ -30,30 +32,57 @@ export const CAR = {
   tReact: 1,
   /** Hueco mínimo libre en la entrada para insertar un vehículo (m). */
   entryGap: 8,
+  /** Velocidad en la curva de una vuelta a la izquierda y a la derecha (m/s). */
+  vLeft: 6,
+  vRight: 4.5,
+  /**
+   * Hueco crítico base para girar a la izquierda (s): entre gapMin y gapMin + gapRange. Un conductor
+   * acepta cruzar si el hueco supera el tiempo que necesita para despejar la zona de conflicto
+   * más (hueco crítico − gapNeed): con hueco crítico ≥ gapNeed deja margen; con menos, se arriesga.
+   */
+  gapMin: 3.2,
+  gapRange: 2.0,
+  gapNeed: 2.7,
+  /** Cuánto baja el hueco crítico por cada segundo de espera (impaciencia) y su mínimo (s). */
+  impatience: 0.05,
+  gapFloor: 1.4,
+  /** La decisión de ceder el paso se evalúa a esta distancia de la línea de alto (m). */
+  yieldZone: 10,
 };
 
 export function createWorld(level: LevelJson, seed: number, settings?: Partial<Settings>): World {
   const s: Settings = { ...DEFAULT_SETTINGS, ...level.defaults, ...settings };
+  const geo = geometryOf(level);
+  const lanes: Record<string, Vehicle[]> = {};
+  const pending: Record<string, { t: number; move: Move }[]> = {};
+  for (const id of geo.laneIds) {
+    lanes[id] = [];
+    pending[id] = [];
+  }
   const world: World = {
     level,
     settings: s,
     seed,
     rng: { s: seed >>> 0 },
+    moveRng: { s: (seed ^ 0x9e3779b9) >>> 0 },
+    gapRng: { s: (seed ^ 0x85ebca6b) >>> 0 },
+    geo,
     ticks: 0,
     time: 0,
     nextId: 1,
     nextArrival: { N: 0, E: 0, S: 0, W: 0 },
-    pending: { N: [], E: [], S: [], W: [] },
-    lanes: { N: [], E: [], S: [], W: [] },
+    pending,
+    lanes,
+    pairs: new Set<string>(),
     intersection: {
       id: 'main',
-      signals: { N: 'red', E: 'red', S: 'red', W: 'red' },
+      signals: {},
       controller: s.mode === 1 ? createActuated() : createFixedTime(),
       state: { phase: 0, sub: 0, timer: 0, gap: 0 },
     },
     stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0, conflicts: 0 },
-    inConflict: false,
   };
+  for (const g of groupsOf(level)) world.intersection.signals[g] = 'red';
   for (const a of APPROACHES) world.nextArrival[a] = nextArrival(world, a, 0);
   world.intersection.signals = world.intersection.controller.decide(world, world.intersection, DT);
   return world;
@@ -77,21 +106,83 @@ function nextArrival(world: World, a: Approach, from: number): number {
   }
 }
 
+/** Movimiento de un vehículo que llega por la rama a. Usa su propio RNG: no altera las llegadas. */
+function chooseMove(world: World, a: Approach): Move {
+  const tr = world.level.turns?.[a];
+  if (!tr) return 'T';
+  const u = nextRandom(world.moveRng);
+  const m: Move = u < tr.L ? 'L' : u < tr.L + tr.T ? 'T' : 'R';
+  return world.geo.paths[world.geo.lanesOfLeg[a][0] + m] || world.geo.lanesOfLeg[a].some((id) => world.geo.paths[id + m]) ? m : 'T';
+}
+
+function chooseLane(world: World, a: Approach, move: Move): string {
+  let best = '';
+  let load = Infinity;
+  for (const id of world.geo.lanesOfLeg[a]) {
+    if (!world.geo.paths[id + move]) continue;
+    const l = world.lanes[id].length + world.pending[id].length;
+    if (l < load) {
+      load = l;
+      best = id;
+    }
+  }
+  return best;
+}
+
 function idm(v: number, dv: number, gap: number): number {
   const sStar = CAR.s0 + Math.max(0, v * CAR.T + (v * dv) / (2 * Math.sqrt(CAR.a * CAR.b)));
   const g = Math.max(gap, 0.1);
   return CAR.a * (1 - Math.pow(v / CAR.v0, 4) - (sStar / g) * (sStar / g));
 }
 
+const pathOf = (world: World, v: Vehicle): Path => world.geo.paths[v.lane + v.move];
+
+/** Hueco crítico actual de un conductor: baja con la espera, con un mínimo. */
+export const critGap = (v: Vehicle): number => Math.max(CAR.gapFloor, v.tcrit0 - CAR.impatience * v.waited);
+
+/**
+ * ¿Puede un vehículo que gira a la izquierda cruzar frente al tráfico opuesto (de frente y de vuelta
+ * a la derecha)? Los opuestos que van a detenerse ante su semáforo no cuentan.
+ */
+function gapOK(world: World, v: Vehicle): boolean {
+  const mine = pathOf(world, v);
+  const margin = critGap(v) - CAR.gapNeed;
+  for (const id of world.geo.lanesOfLeg[OPPOSITE[v.approach]]) {
+    for (const u of world.lanes[id]) {
+      if (u.move === 'L') continue;
+      const uk = u.lane + u.move;
+      const c = world.geo.conflicts[mine.key]?.[uk];
+      const back = world.geo.conflicts[uk]?.[mine.key];
+      if (!c || !back) continue;
+      // Un opuesto que va a detenerse ante su rojo no cuenta; se mira su semáforo de ahora, no su decisión vieja.
+      if (!u.crossed && u.decision === 'stop' && world.intersection.signals[groupOfVehicle(world, u)] !== 'green') continue;
+      if (u.x - u.len > c.eB) continue; // ya pasó la zona de conflicto
+      // Llegada del opuesto a la zona de conflicto: lo que tarde acelerando desde su velocidad actual
+      // (si está parado en la cola, arranca) o a velocidad constante, lo que sea menor.
+      const du = c.sB - u.x;
+      const tt = u.x >= c.sB ? 0 : Math.min(du / Math.max(u.v, 0.1), (-u.v + Math.sqrt(u.v * u.v + 2 * CAR.a * du)) / CAR.a);
+      // Tiempo que necesita para despejar la zona de conflicto desde su estado actual.
+      // Primero llega a la línea (frenando hacia la velocidad de la curva) y luego recorre la zona.
+      const vz = Math.min(v.v, CAR.vLeft);
+      const tLine = -v.x / Math.max(Math.min(v.v, CAR.vLeft * 1.3), 3);
+      const self = tLine + (-vz + Math.sqrt(vz * vz + 2 * CAR.a * (back.eB + v.len))) / CAR.a;
+      if (tt < self + margin) return false;
+    }
+  }
+  return true;
+}
+
 export function step(world: World, dt: number = DT): void {
   if (dt !== DT) throw new Error('step: el paso fijo es DT; la velocidad ×N solo repite pasos');
-  const { level, stats } = world;
+  const { level, stats, geo } = world;
   const t = world.time;
 
-  // 1. Llegadas (Poisson con semilla) a una cola de espera de ingreso.
+  // 1. Llegadas (Poisson con semilla) a la cola de espera del carril elegido.
   for (const a of APPROACHES) {
     while (world.nextArrival[a] <= t) {
-      world.pending[a].push(world.nextArrival[a]);
+      const move = chooseMove(world, a);
+      const id = chooseLane(world, a, move);
+      if (id) world.pending[id].push({ t: world.nextArrival[a], move });
       stats.generated++;
       world.nextArrival[a] = nextArrival(world, a, world.nextArrival[a]);
     }
@@ -99,27 +190,67 @@ export function step(world: World, dt: number = DT): void {
 
   // 2. Controlador: el mismo contrato para cualquier tipo de control.
   const inter = world.intersection;
-  inter.signals = inter.controller.decide(world, inter, dt);
+  inter.signals = inter.controller.decide(world, inter, dt) as SignalCommands;
 
-  // 3. Dinámica de vehículos (IDM + línea de alto como obstáculo).
-  const { approach: L, box, exit } = level.geometry;
-  for (const a of APPROACHES) {
-    const lane = world.lanes[a];
-    const sig = inter.signals[a];
+  // 3a. Aceleraciones con el estado del paso anterior (ningún carril depende del orden de los demás).
+  const { approach: L, exit } = level.geometry;
+  const accs: Record<string, number[]> = {};
+  for (const id of geo.laneIds) {
+    const lane = world.lanes[id];
     const acc: number[] = new Array(lane.length);
     for (let i = 0; i < lane.length; i++) {
       const veh = lane[i];
+      const group = groupOfVehicle(world, veh);
+      const sig = inter.signals[group];
       if (sig === 'green') veh.decision = 'none';
       else if (!veh.crossed && veh.decision === 'none') {
         const canStop = -veh.x >= veh.v * CAR.tReact + (veh.v * veh.v) / (2 * CAR.bStop);
         veh.decision = canStop ? 'stop' : 'go';
       }
-      let a_i = CAR.a * (1 - Math.pow(veh.v / CAR.v0, 4));
+      // Quien gira frena antes de la curva y llega más tarde de lo previsto: con rojo, si aún puede detenerse, se detiene.
+      if (veh.move !== 'T' && sig === 'red' && veh.decision === 'go' && !veh.committed && !veh.crossed) {
+        if (-veh.x >= veh.v * CAR.tReact + (veh.v * veh.v) / (2 * CAR.bStop)) veh.decision = 'stop';
+      }
+      // Izquierda permitida: cede el paso al tráfico opuesto; con el amarillo, el primero de la fila despeja.
+      let yieldStop = false;
+      if (veh.move === 'L' && group === veh.approach && !veh.crossed) {
+        if (veh.committed) veh.decision = 'go';
+        else if (-veh.x < CAR.yieldZone) {
+          const ok = gapOK(world, veh);
+          if (sig === 'green') {
+            if (ok) {
+              veh.committed = true;
+              veh.decision = 'go';
+            } else yieldStop = true;
+          } else if (sig === 'yellow' && veh.decision === 'stop' && i === 0 && -veh.x < 8 && veh.v < 2 && ok) {
+            veh.committed = true;
+            veh.decision = 'go';
+          }
+        }
+      }
+      // La impaciencia solo crece mientras espera un hueco con el verde, no mientras espera el verde.
+      if (yieldStop) veh.waited += dt;
+      let v0e = CAR.v0;
+      if (veh.move !== 'T') {
+        const vT = veh.move === 'L' ? CAR.vLeft : CAR.vRight;
+        const len = pathOf(world, veh).length;
+        if (veh.x < 0) v0e = Math.min(CAR.v0, Math.sqrt(vT * vT + 2 * CAR.b * -veh.x));
+        else if (veh.x - veh.len < len) v0e = vT;
+      }
+      let a_i = CAR.a * (1 - Math.pow(veh.v / v0e, 4));
+      if (veh.move !== 'T') a_i = Math.max(a_i, -6);
       const lead = i > 0 ? lane[i - 1] : undefined;
       if (lead) a_i = Math.min(a_i, idm(veh.v, veh.v - lead.v, lead.x - lead.len - veh.x));
-      if (!veh.crossed && veh.decision === 'stop') a_i = Math.min(a_i, idm(veh.v, veh.v, -veh.x));
+      if (!veh.crossed && (veh.decision === 'stop' || yieldStop)) a_i = Math.min(a_i, idm(veh.v, veh.v, -veh.x));
       acc[i] = a_i;
     }
+    accs[id] = acc;
+  }
+
+  // 3b. Avance, cruce de la línea de alto y salida del mapa.
+  for (const id of geo.laneIds) {
+    const lane = world.lanes[id];
+    const acc = accs[id];
     for (let i = 0; i < lane.length; i++) {
       const veh = lane[i];
       veh.px = veh.x;
@@ -128,8 +259,9 @@ export function step(world: World, dt: number = DT): void {
       if (!veh.crossed && veh.x >= 0) {
         veh.crossed = true;
         stats.crossed++;
-        // Cruzar la línea con el semáforo en rojo es un evento de riesgo, igual que un conflicto en la caja.
-        if (sig === 'red') stats.conflicts++;
+        // Cruzar la línea con SU semáforo en rojo es un evento de riesgo.
+        // Un giro a la izquierda ya comprometido (aceptó un hueco con verde o amarillo) no cuenta como cruce en rojo.
+        if (inter.signals[groupOfVehicle(world, veh)] === 'red' && !veh.committed) stats.conflicts++;
         stats.sumDelayCrossed += t + dt - veh.tGen - L / CAR.v0;
       }
       // Una parada por vehículo: cuenta a quien tuvo que detenerse antes de la línea.
@@ -138,36 +270,58 @@ export function step(world: World, dt: number = DT): void {
         stats.stops++;
       }
     }
-    // Salida del mapa.
-    while (lane.length && lane[0].x - lane[0].len > box + exit) {
-      lane.shift();
-      stats.exited++;
+    for (let i = lane.length - 1; i >= 0; i--) {
+      if (lane[i].x - lane[i].len > pathOf(world, lane[i]).length + exit) {
+        lane.splice(i, 1);
+        stats.exited++;
+      }
     }
   }
 
-  // 3b. Conflictos: vehículos de fases distintas coincidiendo dentro de la caja.
-  const phasesIn = new Set<number>();
-  for (const v of inBox(world)) phasesIn.add(phaseIndex(level, v.approach));
-  const mixed = phasesIn.size > 1;
-  if (mixed && !world.inConflict) stats.conflicts++;
-  world.inConflict = mixed;
+  // 3c. Conflictos entre movimientos que se cruzan: dos vehículos en movimiento dentro de la zona
+  // de conflicto de sus trayectorias. Uno que espera detenido su hueco no cuenta.
+  const inside = inBox(world).filter((v) => v.v > 0.5);
+  const now = new Set<string>();
+  for (let i = 0; i < inside.length; i++) {
+    for (let j = i + 1; j < inside.length; j++) {
+      const a = inside[i];
+      const b = inside[j];
+      if (a.lane === b.lane) continue;
+      const cab = geo.conflicts[a.lane + a.move]?.[b.lane + b.move];
+      const cba = geo.conflicts[b.lane + b.move]?.[a.lane + a.move];
+      if (!cab || !cba) continue;
+      const inA = a.x >= cba.sB - 0.5 && a.x - a.len <= cba.eB;
+      const inB = b.x >= cab.sB - 0.5 && b.x - b.len <= cab.eB;
+      if (!inA || !inB) continue;
+      const key = a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`;
+      now.add(key);
+      if (!world.pairs.has(key)) stats.conflicts++;
+    }
+  }
+  world.pairs = now;
 
   // 4. Ingreso de vehículos pendientes si hay hueco en la entrada.
-  for (const a of APPROACHES) {
-    const lane = world.lanes[a];
-    const q = world.pending[a];
+  for (const id of geo.laneIds) {
+    const lane = world.lanes[id];
+    const q = world.pending[id];
     while (q.length) {
       const last = lane.length ? lane[lane.length - 1] : undefined;
       const rear = last ? last.x - last.len : Infinity;
       if (rear < -L + CAR.entryGap + CAR.len) break;
+      const next = q.shift() as { t: number; move: Move };
       const v: Vehicle = {
         id: world.nextId++,
-        approach: a,
+        approach: geo.laneLeg[id],
+        lane: id,
+        move: next.move,
+        committed: false,
+        tcrit0: next.move === 'L' ? CAR.gapMin + CAR.gapRange * nextRandom(world.gapRng) : 0,
+        waited: 0,
         x: -L,
         px: -L,
         v: last ? Math.min(CAR.v0, last.v) : CAR.v0,
         len: CAR.len,
-        tGen: q.shift() as number,
+        tGen: next.t,
         decision: 'none',
         crossed: false,
         stopped: false,
@@ -176,10 +330,10 @@ export function step(world: World, dt: number = DT): void {
     }
   }
 
-  // 5. Cola máxima: la mayor de las cuatro ramas (vehículos detenidos + en espera de ingreso).
-  for (const a of APPROACHES) {
-    let qa = world.pending[a].length;
-    for (const veh of world.lanes[a]) if (!veh.crossed && veh.v < 1) qa++;
+  // 5. Cola máxima: la mayor de las filas (vehículos detenidos + en espera de ingreso).
+  for (const id of geo.laneIds) {
+    let qa = world.pending[id].length;
+    for (const veh of world.lanes[id]) if (!veh.crossed && veh.v < 1) qa++;
     if (qa > stats.maxQueue) stats.maxQueue = qa;
   }
 
@@ -202,13 +356,13 @@ export function getMetrics(world: World): Metrics {
   let sum = stats.sumDelayCrossed;
   let n = stats.crossed;
   let queueNow = 0;
-  for (const a of APPROACHES) {
-    for (const g of world.pending[a]) {
-      sum += world.time - g;
+  for (const id of world.geo.laneIds) {
+    for (const g of world.pending[id]) {
+      sum += world.time - g.t;
       n++;
       queueNow++;
     }
-    for (const veh of world.lanes[a]) {
+    for (const veh of world.lanes[id]) {
       if (veh.crossed) continue;
       sum += world.time - veh.tGen - (veh.x + L) / CAR.v0;
       n++;
@@ -235,12 +389,11 @@ export function runFor(world: World, seconds: number): void {
   for (let i = 0; i < n; i++) step(world);
 }
 
-/** Vehículos dentro del cruce (entre la línea de alto y el fin de la caja). */
+/** Vehículos dentro del cruce (entre la línea de alto y el fin de su trayectoria en la caja). */
 export function inBox(world: World): Vehicle[] {
   const out: Vehicle[] = [];
-  const box = world.level.geometry.box;
-  for (const a of APPROACHES) {
-    for (const v of world.lanes[a]) if (v.x > 0 && v.x - v.len < box) out.push(v);
+  for (const id of world.geo.laneIds) {
+    for (const v of world.lanes[id]) if (v.x > 0 && v.x - v.len < pathOf(world, v).length) out.push(v);
   }
   return out;
 }

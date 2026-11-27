@@ -56,8 +56,8 @@ describe('seguridad del cruce', () => {
     const w = createWorld(level, 5, { cycle: 60 });
     for (let i = 0; i < 6000; i++) {
       step(w);
-      for (const a of ['N', 'E', 'S', 'W'] as const) {
-        const lane = w.lanes[a];
+      for (const id of w.geo.laneIds) {
+        const lane = w.lanes[id];
         for (let k = 1; k < lane.length; k++) expect(lane[k - 1].x - lane[k - 1].len).toBeGreaterThan(lane[k].x);
       }
     }

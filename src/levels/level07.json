@@ -1,0 +1,116 @@
+{
+  "id": 7,
+  "i18n": "level7",
+  "concept": "left_turn",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 24,
+    "exit": 80,
+    "laneWidth": 3.5
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 650,
+    "S": 650,
+    "E": 250,
+    "W": 250
+  },
+  "defaults": {
+    "cycle": 100,
+    "leftNS": 0,
+    "leftEW": 0,
+    "leftGreen": 14,
+    "allRed": 2.5
+  },
+  "controls": {
+    "hobbie": [
+      "leftNS",
+      "leftEW"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      38,
+      41,
+      43
+    ]
+  },
+  "explain": [
+    {
+      "when": "leftNS==0 and leftEW==1",
+      "key": "level7.explain.wrong"
+    },
+    {
+      "when": "stars==3",
+      "key": "level7.explain.good"
+    },
+    {
+      "when": "leftNS==1 and leftEW==1",
+      "key": "level7.explain.both"
+    },
+    {
+      "key": "level7.explain.none"
+    }
+  ],
+  "layout": {
+    "N": [
+      "L",
+      "T",
+      "TR"
+    ],
+    "S": [
+      "L",
+      "T",
+      "TR"
+    ],
+    "E": [
+      "L",
+      "TR"
+    ],
+    "W": [
+      "L",
+      "TR"
+    ]
+  },
+  "turns": {
+    "N": {
+      "L": 0.3,
+      "T": 0.6,
+      "R": 0.1
+    },
+    "S": {
+      "L": 0.3,
+      "T": 0.6,
+      "R": 0.1
+    },
+    "E": {
+      "L": 0.1,
+      "T": 0.8,
+      "R": 0.1
+    },
+    "W": {
+      "L": 0.1,
+      "T": 0.8,
+      "R": 0.1
+    }
+  },
+  "leftTurns": true
+}
