@@ -1,0 +1,21 @@
+{
+  "name": "traffic",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Ingeniero de tránsito: juego web para aprender Sistemas Inteligentes de Transporte (ITS)",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "calibrar": "vite-node scripts/calibrar.ts"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}
