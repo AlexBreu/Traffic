@@ -205,7 +205,15 @@ export function step(world: World, dt: number = DT): void {
       if (sig === 'green') veh.decision = 'none';
       else if (!veh.crossed && veh.decision === 'none') {
         const canStop = -veh.x >= veh.v * CAR.tReact + (veh.v * veh.v) / (2 * CAR.bStop);
-        veh.decision = canStop ? 'stop' : 'go';
+        let go = !canStop;
+        if (go && veh.move !== 'T') {
+          // Quien gira frena para la curva y llega más tarde: solo pasa si llega a la línea durante el amarillo.
+          const vT = veh.move === 'L' ? CAR.vLeft : CAR.vRight;
+          if (-veh.x / Math.max((veh.v + vT) / 2, 2) > 2.5) go = false;
+        }
+        // La izquierda permitida nunca pasa «porque no alcanza a frenar»: va despacio y solo cruza si aceptó un hueco.
+        if (veh.move === 'L' && group === veh.approach && !veh.committed) go = false;
+        veh.decision = go ? 'go' : 'stop';
       }
       // Quien gira frena antes de la curva y llega más tarde de lo previsto: con rojo, si aún puede detenerse, se detiene.
       if (veh.move !== 'T' && sig === 'red' && veh.decision === 'go' && !veh.committed && !veh.crossed) {

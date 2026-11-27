@@ -2,7 +2,7 @@
 
 Juego web para aprender **Sistemas Inteligentes de Transporte (ITS)** controlando cruces: semáforos de tiempo fijo, actuados, prioridad a emergencias, redes y más. Audiencia: estudiantes de ingeniería y urbanismo. Español primero.
 
-**Estado: maqueta.** Capítulo 1 de [`docs/SPEC.md`](docs/SPEC.md) jugable en dificultad Hobbie: seis niveles en un cruce de 4 ramas (tiempo fijo, reparto de verdes, amarillo y todo-rojo, hora pico, semáforo actuado, verde mínimo y máximo), con desbloqueo por estrellas. Español y neerlandés.
+**Estado: maqueta.** Ocho niveles; los dos últimos introducen vueltas (giro izquierdo permitido o protegido) y el cruce en T. Capítulo 1 de [`docs/SPEC.md`](docs/SPEC.md) jugable en dificultad Hobbie: seis niveles en un cruce de 4 ramas (tiempo fijo, reparto de verdes, amarillo y todo-rojo, hora pico, semáforo actuado, verde mínimo y máximo), con desbloqueo por estrellas. Español y neerlandés.
 
 Demo: https://alexbreu.github.io/Traffic/
 
@@ -26,7 +26,8 @@ npm run barrido -- 3   # barre los controles de un nivel (demora y eventos de ri
 ## Arquitectura
 
 ```
-src/sim/      simulación pura (sin DOM): createWorld, step, getMetrics, controladores
+src/sim/      simulación pura (sin DOM): createWorld, step, getMetrics, controladores,
+              geometry.ts (carriles, trayectorias y conflictos), phases.ts (fases y grupos)
 src/render/   dibuja el estado de sim/ en Canvas 2D
 src/ui/       panel, KPIs, gráfica, resultado, progreso (localStorage)
 src/levels/   niveles en JSON
@@ -38,7 +39,7 @@ La simulación es determinista: paso fijo de 0,1 s, RNG con semilla propia, tiem
 
 ## Próximos hitos
 
-Dificultades Entusiasta y Profesional · controladores restantes (ambulancia, TSP) · M5 vueltas, multicarril y tipos de cruce (T, glorieta…) · historia, presupuesto e imprevistos · modo ciudad real (OpenStreetMap, antes/después, informe) · M8 pulido e inglés. Detalle y decisiones abiertas en [`docs/SPEC.md`](docs/SPEC.md).
+Dificultades Entusiasta y Profesional · controladores restantes (ambulancia, TSP) · M5 restante (cambios de carril, glorieta, retornos, rampas) · historia, presupuesto e imprevistos · modo ciudad real (OpenStreetMap, antes/después, informe) · M8 pulido e inglés. Detalle y decisiones abiertas en [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Licencia
 

@@ -32,6 +32,8 @@ export interface LevelJson {
   turns?: Partial<Record<Approach, { L: number; T: number; R: number }>>;
   /** Grupos de ramas que reciben verde juntas, una fila por fase. */
   phases: Approach[][];
+  /** Claves i18n de los nombres de las fases de `phases` (por defecto N–S y E–O). */
+  phaseNames?: string[];
   /** Habilita las flechas izquierdas (NL, SL, EL, WL) y las fases protegidas según la configuración. */
   leftTurns?: boolean;
   /** Flujo de llegada por rama, veh/h (si no hay `periods`). */

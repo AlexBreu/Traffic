@@ -161,5 +161,16 @@
   "level7.explain.good": "Je beschermde waar het nodig was: over N–Z, met veel tegemoetkomend verkeer en veel afslaand verkeer, vindt de toegestane afslag nauwelijks gaten en ontstaat een rij; de pijl ruimt die op. Over O–W is er weinig tegenverkeer: toegestane afslagen vinden gaten en een beschermde fase zou alleen verliestijd toevoegen.",
   "level7.explain.wrong": "Je beschermde de verkeerde as: over O–W zijn er nauwelijks afslagen of tegenverkeer, en de beschermde fase voegt alleen verliestijd toe (extra groen, geel en alles-rood). Over N–Z, met veel tegemoetkomend verkeer, vindt de toegestane afslag geen gaten.",
   "level7.explain.both": "Je beschermde beide assen: dat is veilig, maar op O–W kostte de pijlfase verliestijd die niet nodig was, omdat de toegestane afslag daar al gaten vond.",
-  "level7.explain.none": "Met beide afslagen toegestaan wachten de afslagen op N–Z op gaten die bijna niet komen: er ontstaat een rij en de wachttijd loopt op. De beschermde linksafpijl geeft exclusieve doorgang, in ruil voor een extra fase."
+  "level7.explain.none": "Met beide afslagen toegestaan wachten de afslagen op N–Z op gaten die bijna niet komen: er ontstaat een rij en de wachttijd loopt op. De beschermde linksafpijl geeft exclusieve doorgang, in ruil voor een extra fase.",
+  "phase.main": "Hoofdweg",
+  "phase.stem": "Zijweg",
+  "level8.name": "8. T-kruispunt",
+  "level8.concept": "Hoofdweg en zijweg",
+  "level8.intro": "Op een T-kruispunt ontbreekt één tak: de hoofdweg gaat rechtdoor en de zijweg komt erop uit. Er zijn maar twee conflicterende groepen, hoofdweg en zijweg, dus twee fasen volstaan. Wie vanaf de hoofdweg linksaf slaat, geeft voorrang aan het tegemoetkomende rechtdoorgaande verkeer. Kies hoeveel groen de hoofdweg krijgt.",
+  "level8.goal": "Doel: gemiddelde vertraging van {s3} s of minder voor 3 sterren.",
+  "level8.control.split.label": "Groen voor de hoofdweg",
+  "level8.control.split.help": "Percentage van de effectieve groentijd voor de hoofdweg; de rest gaat naar de zijweg.",
+  "level8.explain.good": "Met twee fasen kom je er: de hoofdweg (rechtdoor en haar afslagen) en de zijweg, waarvan beide afslagen tegelijk vertrekken omdat ze naar verschillende takken gaan en elkaar niet kruisen. Je verdeelde het groen naar de vraag van elke groep, zonder er een tekort te doen.",
+  "level8.explain.stem": "Je gaf de zijweg te veel groen: de hoofdweg, met meer verkeer, raakte verzadigd terwijl de zijweg minder wachtte. Verdeel naar de vraag van elke groep.",
+  "level8.explain.main": "De hoofdweg kreeg bijna al het groen en de zijweg, die ook veel vraag heeft, kreeg te weinig: haar rij groeide. Bij twee fasen moet de verdeling de vraag van beide volgen."
 }

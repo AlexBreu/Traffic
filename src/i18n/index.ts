@@ -45,3 +45,8 @@ export function t(key: string, vars: Record<string, string | number> = {}): stri
 export function fmtNumber(n: number, digits = 1): string {
   return n.toLocaleString(NUMBER_LOCALE[current], { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
+
+/** ¿Existe esta clave en el idioma actual (o en español)? */
+export function hasText(key: string): boolean {
+  return key in dicts[current] || key in dicts.es;
+}

@@ -3,7 +3,7 @@ import { LEVELS } from '../src/levels';
 import { evaluate, type Settings } from '../src/sim';
 
 /**
- * Valores dorados de los seis niveles (promedio de 5 semillas): el plan por defecto y la solución.
+ * Valores dorados de los niveles (promedio de 5 semillas): el plan por defecto y la solución.
  * Fijan el comportamiento de sim/ para que un refactor (vueltas, multicarril) no lo cambie sin que se note.
  * Si un cambio los mueve A PROPÓSITO, regenera la tabla y explica por qué en el commit.
  */
@@ -20,6 +20,10 @@ const GOLDEN: [number, string, Partial<Settings>, number, number][] = [
   [5, 'sol', {"mode": 1}, 8.978596368136694, 0],
   [6, 'def', {}, 40.99858950753039, 0],
   [6, 'sol', {"maxGreen": 30}, 26.388183291003067, 0],
+  [7, 'def', {}, 44.81710459402597, 0],
+  [7, 'sol', {"leftNS": 1, "leftEW": 0}, 36.800509761315965, 0],
+  [8, 'def', {}, 22.412702809285367, 0],
+  [8, 'sol', {"split": 65}, 16.797845417287473, 0],
 ];
 
 describe('valores dorados de los niveles', () => {

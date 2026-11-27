@@ -19,7 +19,7 @@ export const axisOf = (leg: Leg): 0 | 1 => (leg === 'N' || leg === 'S' ? 0 : 1);
  */
 export function phasesOf(level: LevelJson, s: Settings): PhaseDef[] {
   if (!level.leftTurns) {
-    return level.phases.map((groups, i) => ({ groups, kind: 'main', axis: (i === 0 ? 0 : 1) as 0 | 1, name: i === 0 ? 'phase.ns' : 'phase.ew' }));
+    return level.phases.map((groups, i) => ({ groups, kind: 'main', axis: (i === 0 ? 0 : 1) as 0 | 1, name: level.phaseNames?.[i] ?? (i === 0 ? 'phase.ns' : 'phase.ew') }));
   }
   const out: PhaseDef[] = [];
   if (s.leftNS === 1) out.push({ groups: ['NL', 'SL'], kind: 'left', axis: 0, name: 'phase.nsl' });

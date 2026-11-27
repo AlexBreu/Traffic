@@ -161,5 +161,16 @@
   "level7.explain.good": "Protegiste donde hacía falta: por N–S, con mucho tráfico de frente y muchas vueltas, el giro permitido casi no encuentra huecos y se forma cola; la flecha los despeja. Por E–O hay poco tráfico opuesto: los giros permitidos encuentran huecos y una fase protegida solo sumaría tiempo perdido.",
   "level7.explain.wrong": "Protegiste el eje equivocado: por E–O casi no hay vueltas ni tráfico opuesto, y la fase protegida solo suma tiempo perdido (verde, amarillo y todo-rojo extra). Es por N–S, con mucho tráfico de frente, donde el giro permitido no encuentra huecos.",
   "level7.explain.both": "Protegiste los dos ejes: es seguro, pero en E–O la fase de flecha costó tiempo perdido que no hacía falta, porque allí el giro permitido ya encontraba huecos.",
-  "level7.explain.none": "Con los dos giros permitidos, las vueltas de N–S esperan huecos que casi no llegan: se forma cola y la espera se alarga. La flecha izquierda protegida da paso exclusivo, a cambio de una fase más."
+  "level7.explain.none": "Con los dos giros permitidos, las vueltas de N–S esperan huecos que casi no llegan: se forma cola y la espera se alarga. La flecha izquierda protegida da paso exclusivo, a cambio de una fase más.",
+  "phase.main": "Principal",
+  "phase.stem": "Lateral",
+  "level8.name": "8. Cruce en T",
+  "level8.concept": "Calle principal y lateral",
+  "level8.intro": "En un cruce en T falta una rama: la calle principal sigue de frente y la lateral desemboca en ella. Solo hay dos grupos en conflicto, la principal y la lateral, así que bastan dos fases. Quien gira a la izquierda desde la principal cede el paso al tráfico de frente. Elige cuánto verde recibe la calle principal.",
+  "level8.goal": "Meta: demora media de {s3} s o menos para 3 estrellas.",
+  "level8.control.split.label": "Verde para la calle principal",
+  "level8.control.split.help": "Porcentaje del verde efectivo para la calle principal; el resto va a la lateral.",
+  "level8.explain.good": "Con dos fases basta: la principal (de frente y sus vueltas) y la lateral, cuyas dos vueltas salen juntas porque van a ramas distintas y no se cruzan entre sí. Repartiste el verde según la demanda de cada grupo, sin dejar sin servicio a ninguno.",
+  "level8.explain.stem": "A la calle lateral le diste demasiado verde: la principal, con más tráfico, se saturó mientras la lateral esperaba menos. Reparte según la demanda de cada grupo.",
+  "level8.explain.main": "La principal recibió casi todo el verde y la lateral, que también tiene mucha demanda, quedó con poco: su cola creció. Con dos fases el reparto debe seguir la demanda de ambas."
 }

@@ -1,0 +1,109 @@
+{
+  "id": 8,
+  "i18n": "level8",
+  "concept": "t_intersection",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 18,
+    "exit": 80,
+    "laneWidth": 3.5
+  },
+  "phases": [
+    [
+      "W",
+      "E"
+    ],
+    [
+      "S"
+    ]
+  ],
+  "demand": {
+    "N": 0,
+    "E": 420,
+    "S": 420,
+    "W": 520
+  },
+  "defaults": {
+    "cycle": 70,
+    "split": 50,
+    "allRed": 3
+  },
+  "controls": {
+    "hobbie": [
+      "split"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      18,
+      19.5,
+      21.5
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level8.explain.good"
+    },
+    {
+      "when": "split<60",
+      "key": "level8.explain.stem"
+    },
+    {
+      "when": "split>75",
+      "key": "level8.explain.main"
+    },
+    {
+      "key": "level8.explain.good"
+    }
+  ],
+  "legs": [
+    "W",
+    "E",
+    "S"
+  ],
+  "layout": {
+    "W": [
+      "T",
+      "R"
+    ],
+    "E": [
+      "L",
+      "T"
+    ],
+    "S": [
+      "L",
+      "R"
+    ]
+  },
+  "turns": {
+    "W": {
+      "L": 0,
+      "T": 0.8,
+      "R": 0.2
+    },
+    "E": {
+      "L": 0.25,
+      "T": 0.75,
+      "R": 0
+    },
+    "S": {
+      "L": 0.6,
+      "T": 0,
+      "R": 0.4
+    }
+  },
+  "phaseNames": [
+    "phase.main",
+    "phase.stem"
+  ]
+}

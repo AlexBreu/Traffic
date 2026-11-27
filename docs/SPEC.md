@@ -194,9 +194,29 @@ Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alt
 ### Hoja de ruta propuesta
 
 1. **Campaña del cap. 1:** marco de niveles y desbloqueo (M6 ligero), niveles 2 a 6 y controlador actuado (M3/M4 parcial). La simulación se pasa a red de carriles desde el principio.
-2. **Vueltas y multicarril (M5):** derecha, izquierda permitida y protegida, carriles de vuelta; T, glorieta.
+2. **Vueltas y multicarril (M5):** *hecho*: derecha, izquierda permitida y protegida, carriles por movimiento, cruce en T. *Falta:* cambios de carril, bahías con longitud, glorieta, retornos, rampas.
 3. **Juego:** historia, presupuesto, imprevistos, sonido, tutorial.
 4. **Ciudad real:** importador de OSM, editor de calles, antes/después, informe, mapa de red.
+
+### Etapa 2: vueltas, carriles y cruce en T (2026-11-27)
+
+**Incluye:** vueltas a la derecha y a la izquierda desde cualquier rama; carriles dedicados y compartidos por movimiento (con 1 a 3 carriles por rama); izquierda **permitida** (cede el paso) y **protegida** (flecha propia, fases de 2 a 4); riesgo por pares de movimientos que se cruzan; nivel 7 (giro izquierdo) y nivel 8 (cruce en T).
+
+**No incluye todavía:** cambios de carril, **longitud limitada de las bahías de espera** (una bahía de vuelta tiene el largo de toda la rama, así que nunca se desborda), glorietas, retornos, rampas, carril de autobús, peatones y ciclovías. Las flechas protegidas solo existen en cruces de cuatro ramas y el controlador actuado aún no maneja fases de flecha izquierda.
+
+**Orden de niveles (ambigüedad anotada):** el borrador del SPEC pone el cruce en T como nivel 7 y el giro izquierdo como 8. Se invirtió: el nivel 7 es el giro izquierdo (introduce las vueltas en un cruce de cuatro ramas) y el 8 es el cruce en T (reutiliza ese motor).
+
+**Modelo (`src/sim/geometry.ts`, `src/sim/world.ts`):**
+- Cada vehículo tiene un carril (`N0`, `N1`…) y un movimiento (`L`, `T`, `R`) elegido al llegar con un **RNG aparte**: las llegadas no cambian al agregar vueltas (hay test).
+- Una trayectoria por carril y movimiento: recta o curva cuadrática. La tabla de conflictos sale de la geometría (dos trayectorias que pasan a menos de 2,2 m), no de reglas escritas a mano.
+- La salida de cada movimiento usa su propio carril de la rama de destino: izquierda al carril más cercano al eje, derecha al más exterior, de frente al mismo número de carril.
+- **Izquierda permitida:** el conductor acepta cruzar si el hueco hasta el tráfico opuesto que cruza su trayectoria supera lo que tarda en despejar la zona de conflicto más un margen que depende de su hueco crítico (3,2 a 5,2 s). La impaciencia baja ese hueco 0,05 s por cada segundo que espera un hueco **con verde** (no el verde mismo), con piso de 1,4 s: con poco tráfico opuesto casi no hay riesgo, con mucho aparece. El primero de la fila puede despejar con el amarillo y no cuenta como cruce en rojo.
+- **Quien gira** frena para la curva (6 m/s izquierda, 4,5 m/s derecha) y por eso solo pasa el amarillo si llega a la línea en 2,5 s; con rojo, si aún puede detenerse, se detiene. Esto evita falsos cruces en rojo, no es un ajuste a un resultado.
+- **Riesgo (M5):** par de vehículos de carriles distintos, ambos en movimiento y dentro de la zona de conflicto de sus trayectorias; o cruzar la línea con el semáforo **de su propio grupo** en rojo. Un plan con riesgo no aprueba el nivel.
+- Parámetros de calibración (`CAR` en `world.ts`): se fijaron para que el nivel 7 tenga una decisión real por eje, no para dar un resultado: proteger N–S gana (36,5 s) y proteger ambos pierde (42,3 s); con poco tráfico gana permitido (test).
+- **Los valores dorados de los niveles 1 a 6 no cambiaron** con todo este trabajo.
+
+**Cruce en T (nivel 8):** ramas O, E y S. Desde O: de frente y derecha; desde E: de frente e izquierda (cede el paso al frente opuesto); desde la lateral S: izquierda y derecha, que salen juntas porque no se cruzan. Dos fases, principal y lateral. La izquierda de la principal siempre es permitida (sin flecha).
 
 ## 14. Reglas para el agente
 

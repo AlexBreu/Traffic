@@ -114,13 +114,16 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
     // Manzanas en los cuatro cuadrantes.
     let seed = 1;
     for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const x0 = c() + (qx > 0 ? m(halfV + 5) : -m(VIEW));
+      // Sin rama arriba o abajo (cruce en T), los dos cuadrantes de ese lado forman una sola manzana.
+      const merged = (qy < 0 && !geo.legs.includes('N')) || (qy > 0 && !geo.legs.includes('S'));
+      if (merged && qx > 0) continue;
+      const x0 = merged ? c() - m(VIEW) : c() + (qx > 0 ? m(halfV + 5) : -m(VIEW));
       const y0 = c() + (qy > 0 ? m(halfH + 5) : -m(VIEW));
-      const wx = m(VIEW - halfV - 5);
+      const wx = merged ? m(2 * VIEW) : m(VIEW - halfV - 5);
       const wy = m(VIEW - halfH - 5);
       g.fillStyle = '#e9e2d2';
       g.fillRect(x0, y0, wx, wy);
-      const park = qx * qy === -1;
+      const park = !merged && qx * qy === -1;
       if (park) {
         g.fillStyle = '#9fd18a';
         g.fillRect(x0 + m(3), y0 + m(3), wx - m(6), wy - m(6));
@@ -135,11 +138,12 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
         }
       } else {
         const cols = ['#f4a261', '#e9c46a', '#8ecae6', '#cdb4db', '#f28482', '#b5d99c'];
-        const n = 3;
-        const cw = (wx - m(8)) / n;
-        const ch = (wy - m(8)) / n;
-        for (let i = 0; i < n; i++) {
-          for (let j = 0; j < n; j++) {
+        const nx = merged ? 6 : 3;
+        const ny = 3;
+        const cw = (wx - m(8)) / nx;
+        const ch = (wy - m(8)) / ny;
+        for (let i = 0; i < nx; i++) {
+          for (let j = 0; j < ny; j++) {
             if (hash(seed++) < 0.15) continue;
             const bx = x0 + m(4) + i * cw + m(1.5);
             const by = y0 + m(4) + j * ch + m(1.5);

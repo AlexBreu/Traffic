@@ -1,4 +1,4 @@
-import { fmtNumber, getLocale, initLocale, LOCALES, setLocale, t, type Locale } from '../i18n';
+import { fmtNumber, getLocale, hasText, initLocale, LOCALES, setLocale, t, type Locale } from '../i18n';
 import { CONTROLS, LEVELS } from '../levels';
 import { createRenderer } from '../render/canvas';
 import {
@@ -131,8 +131,10 @@ export function mountApp(root: HTMLElement): void {
 
     const controlsHtml = controlIds.map((id) => {
       const def = CONTROLS[id];
-      const label = t(`control.${id}.label`);
-      const help = `<p class="help" id="h_${id}">${t(`control.${id}.help`)}</p>`;
+      // Un nivel puede dar su propio texto a un control (p. ej. «calle principal» en el cruce en T).
+      const own = (part: string) => (hasText(`${level.i18n}.control.${id}.${part}`) ? `${level.i18n}.control.${id}.${part}` : `control.${id}.${part}`);
+      const label = t(own('label'));
+      const help = `<p class="help" id="h_${id}">${t(own('help'))}</p>`;
       if (def.kind === 'range') {
         return `<div class="ctl">
           <label class="field" for="c_${id}"><span>${label}</span><output id="o_${id}" for="c_${id}"></output></label>
