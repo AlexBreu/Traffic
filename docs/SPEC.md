@@ -238,6 +238,15 @@ Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alt
 - **Nivel 9 sin giros a la izquierda:** con ellos, el carril compartido generaba riesgo por sí mismo (no por los peatones) y no había plan seguro; se dejó solo derecha y frente.
 - **Limitación conocida:** en el nivel 9 el modo exclusivo es siempre el único seguro; el modo «con el tráfico» siempre deja algún evento de riesgo por vehículos atravesados. La decisión entre ambos queda dominada por la seguridad, no por la demora.
 
+### Vehículos especiales, prioridad y eventos (2026-11-27)
+
+- **Tipos de vehículo** (`KIND` en `world.ts`): coche (4,5 m, 1,4 personas), autobús (12 m, 12 m/s, 1,1 m/s², 30 personas) y ambulancia (6 m, 19 m/s). Llegan con un RNG propio (`level.special`: flujo por hora o instantes exactos) y no alteran las llegadas de coches. Los autobuses paran en su parada (`level.busStop`) el tiempo de ascenso y descenso, y bloquean a quien viene detrás en el mismo carril.
+- **Puntaje:** `level.scoring` = `veh` (demora de vehículos, por defecto), `persons` (demora por persona, ponderando 1,4 / 30 / 1 y peatones) o `amb` (demora de vehículos + 2 × demora de ambulancias).
+- **Prioridad semafórica (`controllers/priority.ts`, `fixed.ts`):** el reloj efectivo del controlador puede **detenerse** (extensión del verde) o **adelantarse** (se termina el verde actual después de su verde mínimo: verde anticipado), con topes por ciclo. El amarillo y el todo-rojo **nunca** se saltan (hay test de que dos ejes no están en verde a la vez). Autobús: detección a 6 a 75 m de la línea; topes `tspExt` y `tspCut` ajustables. Ambulancia (preemption): detección a 110 m; topes fijos de 25 s y 40 s.
+- **Nivel 11 (prioridad al autobús):** con TSP encendido baja la demora del autobús y el puntaje por persona; topes altos (extensión 20, recorte 24) empeoran al resto y el puntaje total: hay un óptimo interior. **Nivel 12 (ambulancia):** con preemption la demora de la ambulancia baja de ≈ 28 a ≈ 10 s. **Nivel 13 (evento masivo):** tres periodos de demanda con un reparto para cada uno; presupuesto de 50 (un controlador actuado cuesta 40).
+- **Limitación conocida — carril exclusivo de autobús (no incluido):** se probó como nivel y se **retiró**: con una sola parada por carril, los autobuses del carril exclusivo se estorban entre sí (no hay bahías de varias plazas ni adelantamiento) y su demora sube en todas las demandas probadas; el modelo enseñaría lo contrario de la práctica. Necesita bahías con varias plazas y cambios de carril. El ajuste `busLane` y el carril marcado `B` quedaron en el motor sin uso.
+- **«Imprevistos en vivo»:** las ambulancias llegan en instantes fijos de la corrida, y el jugador responde con el plan (preemption, ciclo), no con clics durante la corrida; así la corrida sigue siendo determinista y reproducible. Un control en vivo con registro de acciones queda pendiente.
+
 ## 14. Reglas para el agente
 
 1. Un hito a la vez; commits pequeños y descriptivos.

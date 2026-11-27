@@ -6,6 +6,8 @@ import type { LevelJson } from './types';
  */
 export type Leg = 'N' | 'E' | 'S' | 'W';
 export type Move = 'L' | 'T' | 'R';
+/** Un carril cuya lista de movimientos incluye B es el carril de autobús (exclusivo si `settings.busLane` = 1). */
+export const isBusLane = (moves: string): boolean => moves.includes('B');
 export const LEGS: readonly Leg[] = ['N', 'E', 'S', 'W'];
 export const MOVES: readonly Move[] = ['L', 'T', 'R'];
 export const OPPOSITE: Record<Leg, Leg> = { N: 'S', S: 'N', E: 'W', W: 'E' };
@@ -107,7 +109,7 @@ function buildGeometry(level: LevelJson): Geometry {
   for (const leg of legs) {
     const k = layoutOf(level, leg).length;
     layoutOf(level, leg).forEach((moves, i) => {
-      for (const move of moves as unknown as Move[]) {
+      for (const move of moves.replace(/B/g, '').split('') as Move[]) {
         const ex = exitLeg(leg, move);
         if (!legs.includes(ex)) continue;
         const kEx = layoutOf(level, ex).length;

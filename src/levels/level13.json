@@ -1,0 +1,167 @@
+{
+  "id": 13,
+  "i18n": "level13",
+  "concept": "event",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 350,
+    "S": 350,
+    "E": 350,
+    "W": 350
+  },
+  "defaults": {
+    "cycle": 70,
+    "split1": 50,
+    "split2": 50,
+    "split3": 50,
+    "mode": 0,
+    "detector": 0
+  },
+  "controls": {
+    "hobbie": [
+      "split2"
+    ],
+    "entusiasta": [
+      "split1",
+      "split2",
+      "split3",
+      "cycle",
+      "mode"
+    ],
+    "profesional": [
+      "split1",
+      "split2",
+      "split3",
+      "cycle",
+      "mode",
+      "detector",
+      "maxGreen"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      21,
+      27.5,
+      35.4
+    ],
+    "entusiasta": [
+      21,
+      25.3,
+      33.7
+    ],
+    "profesional": [
+      20.3,
+      23.2,
+      29
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level13.explain.good"
+    },
+    {
+      "when": "mode==1",
+      "key": "level13.explain.actuated"
+    },
+    {
+      "when": "split2>=55",
+      "key": "level13.explain.partial"
+    },
+    {
+      "key": "level13.explain.flat"
+    }
+  ],
+  "periods": [
+    {
+      "until": 300,
+      "demand": {
+        "N": 350,
+        "S": 350,
+        "E": 350,
+        "W": 350
+      }
+    },
+    {
+      "until": 600,
+      "demand": {
+        "N": 250,
+        "S": 250,
+        "E": 900,
+        "W": 900
+      }
+    },
+    {
+      "until": 900,
+      "demand": {
+        "N": 350,
+        "S": 350,
+        "E": 350,
+        "W": 350
+      }
+    }
+  ],
+  "budget": 50,
+  "costs": {
+    "mode": {
+      "1": 40
+    },
+    "detector": {
+      "0": 10,
+      "1": 30
+    }
+  },
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "split2": 20
+      },
+      "delay": 16.187537876174435
+    },
+    "entusiasta": {
+      "settings": {
+        "split1": 40,
+        "split2": 20,
+        "split3": 50,
+        "cycle": 70,
+        "mode": 1
+      },
+      "delay": 18.727047199056678
+    },
+    "profesional": {
+      "settings": {
+        "split1": 50,
+        "split2": 20,
+        "split3": 50,
+        "cycle": 70,
+        "mode": 0,
+        "detector": 0,
+        "maxGreen": 40
+      },
+      "delay": 19.338969819375983
+    }
+  }
+}

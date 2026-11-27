@@ -1,0 +1,131 @@
+{
+  "id": 12,
+  "i18n": "level12",
+  "concept": "ambulance",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 450,
+    "E": 450,
+    "S": 450,
+    "W": 450
+  },
+  "defaults": {
+    "cycle": 70,
+    "preempt": 0
+  },
+  "controls": {
+    "hobbie": [
+      "preempt"
+    ],
+    "entusiasta": [
+      "preempt",
+      "cycle"
+    ],
+    "profesional": [
+      "preempt",
+      "cycle",
+      "split",
+      "allRed"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      51.6,
+      67.5,
+      99.3
+    ],
+    "entusiasta": [
+      38.2,
+      46.1,
+      61.5
+    ],
+    "profesional": [
+      34,
+      38.9,
+      48.6
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level12.explain.good"
+    },
+    {
+      "when": "preempt==0",
+      "key": "level12.explain.off"
+    },
+    {
+      "key": "level12.explain.partial"
+    }
+  ],
+  "special": [
+    {
+      "kind": "amb",
+      "leg": "S",
+      "at": [
+        100,
+        300,
+        520,
+        760
+      ]
+    },
+    {
+      "kind": "amb",
+      "leg": "E",
+      "at": [
+        200,
+        420,
+        640,
+        840
+      ]
+    }
+  ],
+  "scoring": "amb",
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "preempt": 1
+      },
+      "delay": 39.714283645935
+    },
+    "entusiasta": {
+      "settings": {
+        "preempt": 1,
+        "cycle": 60
+      },
+      "delay": 34.140288530682774
+    },
+    "profesional": {
+      "settings": {
+        "preempt": 1,
+        "cycle": 50,
+        "split": 50,
+        "allRed": 0
+      },
+      "delay": 32.425391432923995
+    }
+  }
+}

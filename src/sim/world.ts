@@ -1,4 +1,5 @@
 import { exponential, nextRandom } from './rng';
+import { isBusLane } from './geometry';
 import { geometryOf, OPPOSITE, type Move, type Path } from './geometry';
 import { createFixedTime } from './controllers/fixed';
 import { createActuated } from './controllers/actuated';
@@ -8,6 +9,7 @@ import {
   type LevelJson,
   type Approach,
   type SignalCommands,
+  type VehicleKind,
   type Metrics,
   type Settings,
   DEFAULT_SETTINGS,
@@ -17,6 +19,13 @@ import {
 
 /** Paso fijo de simulación (s). El tiempo se cuenta en pasos enteros. */
 export const DT = 0.1;
+
+/** Parámetros por tipo de vehículo. El coche usa los de `CAR`; `occ` son las personas por vehículo. */
+export const KIND = {
+  car: { len: 4.5, v0: 13.9, a: 1.8, occ: 1.4 },
+  bus: { len: 12, v0: 12, a: 1.1, occ: 30 },
+  amb: { len: 6, v0: 19, a: 2.5, occ: 1 },
+} as const;
 
 /** Parámetros del modelo de seguimiento (IDM). */
 export const CAR = {
@@ -54,7 +63,7 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
   const s: Settings = { ...DEFAULT_SETTINGS, ...level.defaults, ...settings };
   const geo = geometryOf(level);
   const lanes: Record<string, Vehicle[]> = {};
-  const pending: Record<string, { t: number; move: Move }[]> = {};
+  const pending: Record<string, { t: number; move: Move; kind: VehicleKind }[]> = {};
   for (const id of geo.laneIds) {
     lanes[id] = [];
     pending[id] = [];
@@ -72,6 +81,9 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
     nextId: 1,
     nextArrival: { N: 0, E: 0, S: 0, W: 0 },
     pending,
+    specialRng: { s: (seed ^ 0x165667b1) >>> 0 },
+    nextSpecial: [],
+    specialIdx: [],
     lanes,
     pairs: new Set<string>(),
     pedRng: { s: (seed ^ 0x27d4eb2d) >>> 0 },
@@ -92,12 +104,16 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
       id: 'main',
       signals: {},
       controller: s.mode === 1 ? createActuated() : createFixedTime(),
-      state: { phase: 0, sub: 0, timer: 0, gap: 0 },
+      state: { phase: 0, sub: 0, timer: 0, gap: 0, shift: 0, extUsed: 0, cutUsed: 0, cycleIdx: 0 },
     },
-    stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0, conflicts: 0, pedCrossed: 0, sumPedDelay: 0, pedRisk: 0 },
+    stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0, conflicts: 0, pedCrossed: 0, sumPedDelay: 0, pedRisk: 0, kinds: {} },
   };
   for (const g of groupsOf(level)) world.intersection.signals[g] = 'red';
   for (const a of APPROACHES) world.nextArrival[a] = nextArrival(world, a, 0);
+  (level.special ?? []).forEach((sp, i) => {
+    world.specialIdx[i] = 0;
+    world.nextSpecial[i] = sp.at ? (sp.at[0] ?? Infinity) : exponential(world.specialRng, (sp.perHour ?? 0) * s.demandScale);
+  });
   if (level.peds) for (const a of APPROACHES) world.nextPed[a] = exponential(world.pedRng, (level.peds.demand[a] ?? 0) * s.demandScale);
   world.intersection.signals = world.intersection.controller.decide(world, world.intersection, DT);
   return world;
@@ -179,6 +195,8 @@ function chooseLane(world: World, a: Approach, move: Move): string {
   let load = Infinity;
   for (const id of world.geo.lanesOfLeg[a]) {
     if (!world.geo.paths[id + move]) continue;
+    // Con carril exclusivo, los coches no usan el carril de autobús.
+    if (world.settings.busLane === 1 && isBusLane(world.geo.laneMoves[id])) continue;
     const l = world.lanes[id].length + world.pending[id].length;
     if (l < load) {
       load = l;
@@ -188,10 +206,29 @@ function chooseLane(world: World, a: Approach, move: Move): string {
   return best;
 }
 
-function idm(v: number, dv: number, gap: number): number {
-  const sStar = CAR.s0 + Math.max(0, v * CAR.T + (v * dv) / (2 * Math.sqrt(CAR.a * CAR.b)));
+/** Carril de un autobús (el exclusivo si está activado) o de una ambulancia (el menos cargado). */
+function chooseSpecialLane(world: World, a: Approach, kind: VehicleKind): string {
+  const lanes = world.geo.lanesOfLeg[a].filter((id) => world.geo.paths[id + 'T']);
+  if (kind === 'bus' && world.settings.busLane === 1) {
+    const b = lanes.find((id) => isBusLane(world.geo.laneMoves[id]));
+    if (b) return b;
+  }
+  let best = '';
+  let load = Infinity;
+  for (const id of lanes) {
+    const l = world.lanes[id].length + world.pending[id].length;
+    if (l < load) {
+      load = l;
+      best = id;
+    }
+  }
+  return best;
+}
+
+function idm(v: number, dv: number, gap: number, a: number = CAR.a, v0: number = CAR.v0): number {
+  const sStar = CAR.s0 + Math.max(0, v * CAR.T + (v * dv) / (2 * Math.sqrt(a * CAR.b)));
   const g = Math.max(gap, 0.1);
-  return CAR.a * (1 - Math.pow(v / CAR.v0, 4) - (sStar / g) * (sStar / g));
+  return a * (1 - Math.pow(v / v0, 4) - (sStar / g) * (sStar / g));
 }
 
 const pathOf = (world: World, v: Vehicle): Path => world.geo.paths[v.lane + v.move];
@@ -241,11 +278,22 @@ export function step(world: World, dt: number = DT): void {
     while (world.nextArrival[a] <= t) {
       const move = chooseMove(world, a);
       const id = chooseLane(world, a, move);
-      if (id) world.pending[id].push({ t: world.nextArrival[a], move });
+      if (id) world.pending[id].push({ t: world.nextArrival[a], move, kind: 'car' });
       stats.generated++;
       world.nextArrival[a] = nextArrival(world, a, world.nextArrival[a]);
     }
   }
+  (level.special ?? []).forEach((sp, i) => {
+    while (world.nextSpecial[i] <= t) {
+      const id = chooseSpecialLane(world, sp.leg, sp.kind);
+      if (id) world.pending[id].push({ t: world.nextSpecial[i], move: 'T', kind: sp.kind });
+      stats.generated++;
+      if (sp.at) {
+        world.specialIdx[i]++;
+        world.nextSpecial[i] = sp.at[world.specialIdx[i]] ?? Infinity;
+      } else world.nextSpecial[i] += exponential(world.specialRng, (sp.perHour ?? 0) * world.settings.demandScale);
+    }
+  });
 
   // 2. Controlador: el mismo contrato para cualquier tipo de control.
   const inter = world.intersection;
@@ -299,11 +347,12 @@ export function step(world: World, dt: number = DT): void {
       }
       // La impaciencia solo crece mientras espera un hueco con el verde, no mientras espera el verde.
       if (yieldStop) veh.waited += dt;
-      let v0e = CAR.v0;
+      const K = KIND[veh.kind];
+      let v0e: number = K.v0;
       if (veh.move !== 'T') {
         const vT = veh.move === 'L' ? CAR.vLeft : CAR.vRight;
         const len = pathOf(world, veh).length;
-        if (veh.x < 0) v0e = Math.min(CAR.v0, Math.sqrt(vT * vT + 2 * CAR.b * -veh.x));
+        if (veh.x < 0) v0e = Math.min(K.v0, Math.sqrt(vT * vT + 2 * CAR.b * -veh.x));
         else if (veh.x - veh.len < len) v0e = vT;
       }
       // Peatones cruzando la rama de salida: quien llega espera en la línea de alto; quien ya está en la caja, antes del paso.
@@ -319,12 +368,24 @@ export function step(world: World, dt: number = DT): void {
           }
         }
       }
-      let a_i = CAR.a * (1 - Math.pow(veh.v / v0e, 4));
+      let a_i = K.a * (1 - Math.pow(veh.v / v0e, 4));
       if (veh.move !== 'T') a_i = Math.max(a_i, -6);
       const lead = i > 0 ? lane[i - 1] : undefined;
-      if (lead) a_i = Math.min(a_i, idm(veh.v, veh.v - lead.v, lead.x - lead.len - veh.x));
-      if (!veh.crossed && (veh.decision === 'stop' || yieldStop || pedStop)) a_i = Math.min(a_i, idm(veh.v, veh.v, -veh.x));
-      else if (pedStop && veh.crossed) a_i = Math.min(a_i, idm(veh.v, veh.v, pedGap));
+      if (lead) a_i = Math.min(a_i, idm(veh.v, veh.v - lead.v, lead.x - lead.len - veh.x, K.a, K.v0));
+      if (!veh.crossed && (veh.decision === 'stop' || yieldStop || pedStop)) a_i = Math.min(a_i, idm(veh.v, veh.v, -veh.x, K.a, K.v0));
+      else if (pedStop && veh.crossed) a_i = Math.min(a_i, idm(veh.v, veh.v, pedGap, K.a, K.v0));
+      // Parada de autobús: se detiene en su sitio, espera el ascenso y descenso, y sigue.
+      if (veh.kind === 'bus' && !veh.stopDone && level.busStop) {
+        const gap = -level.busStop.x - veh.x;
+        if (gap < -0.5) veh.stopDone = true;
+        else {
+          if (gap < CAR.s0 + 1.5 && veh.v < 0.3) {
+            veh.dwellLeft -= dt;
+            if (veh.dwellLeft <= 0) veh.stopDone = true;
+          }
+          if (!veh.stopDone) a_i = Math.min(a_i, idm(veh.v, veh.v, gap, K.a, K.v0));
+        }
+      }
       acc[i] = a_i;
     }
     accs[id] = acc;
@@ -345,7 +406,11 @@ export function step(world: World, dt: number = DT): void {
         // Cruzar la línea con SU semáforo en rojo es un evento de riesgo.
         // Un giro a la izquierda ya comprometido (aceptó un hueco con verde o amarillo) no cuenta como cruce en rojo.
         if (inter.signals[groupOfVehicle(world, veh)] === 'red' && !veh.committed) stats.conflicts++;
-        stats.sumDelayCrossed += t + dt - veh.tGen - L / CAR.v0;
+        const dly = t + dt - veh.tGen - L / KIND[veh.kind].v0;
+        stats.sumDelayCrossed += dly;
+        const kk = (stats.kinds[veh.kind] ??= { n: 0, sum: 0 });
+        kk.n++;
+        kk.sum += dly;
       }
       // Una parada por vehículo: cuenta a quien tuvo que detenerse antes de la línea.
       if (!veh.stopped && veh.v < 0.3 && !veh.crossed) {
@@ -390,8 +455,9 @@ export function step(world: World, dt: number = DT): void {
     while (q.length) {
       const last = lane.length ? lane[lane.length - 1] : undefined;
       const rear = last ? last.x - last.len : Infinity;
-      if (rear < -L + CAR.entryGap + CAR.len) break;
-      const next = q.shift() as { t: number; move: Move };
+      const nk = q[0].kind;
+      if (rear < -L + CAR.entryGap + KIND[nk].len) break;
+      const next = q.shift() as { t: number; move: Move; kind: VehicleKind };
       const v: Vehicle = {
         id: world.nextId++,
         approach: geo.laneLeg[id],
@@ -402,8 +468,11 @@ export function step(world: World, dt: number = DT): void {
         waited: 0,
         x: -L,
         px: -L,
-        v: last ? Math.min(CAR.v0, last.v) : CAR.v0,
-        len: CAR.len,
+        v: last ? Math.min(KIND[next.kind].v0, last.v) : KIND[next.kind].v0,
+        len: KIND[next.kind].len,
+        kind: next.kind,
+        dwellLeft: next.kind === 'bus' ? (level.busStop?.dwell ?? 0) : 0,
+        stopDone: next.kind !== 'bus' || !level.busStop,
         tGen: next.t,
         decision: 'none',
         crossed: false,
@@ -439,16 +508,28 @@ export function getMetrics(world: World): Metrics {
   let sum = stats.sumDelayCrossed;
   let n = stats.crossed;
   let queueNow = 0;
+  // Acumuladores por tipo (lo cruzado más lo que sigue esperando), solo para los puntajes con vehículos especiales.
+  const kSum: Record<string, number> = {};
+  const kN: Record<string, number> = {};
+  for (const [k, v] of Object.entries(stats.kinds)) {
+    kSum[k] = v.sum;
+    kN[k] = v.n;
+  }
   for (const id of world.geo.laneIds) {
     for (const g of world.pending[id]) {
       sum += world.time - g.t;
       n++;
       queueNow++;
+      kSum[g.kind] = (kSum[g.kind] ?? 0) + (world.time - g.t);
+      kN[g.kind] = (kN[g.kind] ?? 0) + 1;
     }
     for (const veh of world.lanes[id]) {
       if (veh.crossed) continue;
-      sum += world.time - veh.tGen - (veh.x + L) / CAR.v0;
+      const d = world.time - veh.tGen - (veh.x + L) / KIND[veh.kind].v0;
+      sum += d;
       n++;
+      kSum[veh.kind] = (kSum[veh.kind] ?? 0) + d;
+      kN[veh.kind] = (kN[veh.kind] ?? 0) + 1;
       if (veh.v < 1) queueNow++;
     }
   }
@@ -462,8 +543,25 @@ export function getMetrics(world: World): Metrics {
     }
   }
   const pedDelay = pedN > 0 ? pedSum / pedN : 0;
-  // Con peatones el puntaje es la demora por persona (1,4 personas por vehículo).
-  const score = level.peds && n + pedN > 0 ? (1.4 * sum + pedSum) / (1.4 * n + pedN) : meanDelay;
+  const mean = (k: string) => ((kN[k] ?? 0) > 0 ? kSum[k] / kN[k] : 0);
+  const busDelay = mean('bus');
+  const ambDelay = mean('amb');
+  let score = meanDelay;
+  if (level.scoring === 'persons') {
+    // Demora por persona: cada vehículo pesa por sus ocupantes (1,4 coche, 30 autobús) y cada peatón por 1.
+    let num = pedSum;
+    let den = pedN;
+    for (const k of Object.keys(kN)) {
+      num += KIND[k as VehicleKind].occ * kSum[k];
+      den += KIND[k as VehicleKind].occ * kN[k];
+    }
+    if (den > 0) score = num / den;
+  } else if (level.scoring === 'amb') {
+    score = meanDelay + 2 * ambDelay;
+  } else if (level.peds && n + pedN > 0) {
+    // Nivel de peatones (9): demora por persona con 1,4 personas por vehículo.
+    score = (1.4 * sum + pedSum) / (1.4 * n + pedN);
+  }
   return {
     time: world.time,
     meanDelay,
@@ -476,6 +574,8 @@ export function getMetrics(world: World): Metrics {
     los: losFromDelay(meanDelay),
     throughputPerHour: world.time > 0 ? (stats.crossed / world.time) * 3600 : 0,
     pedDelay,
+    busDelay,
+    ambDelay,
     score,
   };
 }

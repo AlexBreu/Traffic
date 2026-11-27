@@ -256,12 +256,14 @@ export function mountApp(root: HTMLElement): void {
           <h3>${t('kpi.title')}</h3>
           <dl class="kpis">
             <div><dt>${t('kpi.time')}</dt><dd id="kTime"></dd></div>
-            <div><dt>${level.peds ? t('kpi.scoreDelay') : t('kpi.delay')}</dt><dd id="kDelay"></dd></div>
+            <div><dt>${level.peds || level.scoring === 'persons' ? t('kpi.scoreDelay') : t('kpi.delay')}</dt><dd id="kDelay"></dd></div>
             ${difficulty !== 'hobbie' ? `<div><dt>${t('kpi.los')}</dt><dd id="kLos"></dd></div>
             <div><dt>${t('kpi.queue')}</dt><dd id="kQueue"></dd></div>
             <div><dt>${t('kpi.stops')}</dt><dd id="kStops"></dd></div>` : ''}
             <div><dt>${t('kpi.served')}</dt><dd id="kServed"></dd></div>
             ${difficulty === 'profesional' ? `<div><dt>${t('kpi.flow')}</dt><dd id="kFlow"></dd></div>` : ''}
+            ${level.special?.some((x) => x.kind === 'bus') ? `<div><dt>${t('kpi.busDelay')}</dt><dd id="kBus"></dd></div>` : ''}
+            ${level.special?.some((x) => x.kind === 'amb') ? `<div><dt>${t('kpi.ambDelay')}</dt><dd id="kAmb"></dd></div>` : ''}
             ${level.peds ? `<div><dt>${t('kpi.pedDelay')}</dt><dd id="kPed"></dd></div><div><dt>${t('kpi.pedRisk')}</dt><dd id="kPedRisk"></dd></div>` : ''}
             <div class="wide" id="riskBox"><dt>${t('kpi.risk')}</dt><dd id="kRisk"></dd></div>
           </dl>
@@ -312,7 +314,7 @@ export function mountApp(root: HTMLElement): void {
         if (out) out.textContent = unitText(id, plan[id as keyof Settings] as number);
       }
       $('kTime').textContent = `${Math.floor(m.time)} / ${level.duration} s`;
-      $('kDelay').textContent = `${fmtNumber(level.peds ? m.score : m.meanDelay)} s`;
+      $('kDelay').textContent = `${fmtNumber(level.peds || level.scoring ? m.score : m.meanDelay)} s`;
       const put = (id: string, text: string) => {
         const el = root.querySelector<HTMLElement>('#' + id);
         if (el) el.textContent = text;
@@ -322,6 +324,8 @@ export function mountApp(root: HTMLElement): void {
       if (los) los.dataset.los = m.los;
       put('kQueue', `${m.maxQueue} ${t('kpi.queueUnit')}`);
       put('kStops', String(m.stops));
+      put('kBus', `${fmtNumber(m.busDelay)} s`);
+      put('kAmb', `${fmtNumber(m.ambDelay)} s`);
       put('kPed', `${fmtNumber(m.pedDelay)} s`);
       put('kPedRisk', String(world.stats.pedRisk));
       put('kFlow', `${fmtNumber(m.throughputPerHour, 0)} ${t('kpi.flowUnit')}`);
@@ -400,7 +404,7 @@ export function mountApp(root: HTMLElement): void {
 
     const scoreNow = () => {
       const m = getMetrics(world);
-      return level.peds ? m.score : m.meanDelay;
+      return level.peds || level.scoring ? m.score : m.meanDelay;
     };
 
     function stepOnce(): void {

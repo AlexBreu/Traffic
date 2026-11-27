@@ -1,5 +1,5 @@
 export * from './types';
-export { createWorld, step, getMetrics, runFor, inBox, critGap, pedCrossTime, DT, CAR, losFromDelay } from './world';
+export { createWorld, step, getMetrics, runFor, inBox, critGap, pedCrossTime, DT, CAR, KIND, losFromDelay } from './world';
 export { createFixedTime, fixedGreens } from './controllers/fixed';
 export { createActuated, DETECTOR_ZONE } from './controllers/actuated';
 export { phaseIndex, phasesOf, groupsOf, groupOfVehicle, axisOf, clearOf, zoneOccupied } from './phases';

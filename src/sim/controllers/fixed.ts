@@ -1,6 +1,7 @@
 import { geometryOf, type Leg } from '../geometry';
 import type { Controller, Signal, SignalCommands, World } from '../types';
 import { axisOf, clearOf, groupsOf, phasesOf } from '../phases';
+import { priorityRequest } from './priority';
 
 /** Verde efectivo de cada fase para el plan actual (misma longitud que `phasesOf`). */
 export function fixedGreens(world: World, time: number): number[] {
@@ -18,7 +19,7 @@ export function fixedGreens(world: World, time: number): number[] {
     const cycleStart = Math.floor(time / s.cycle) * s.cycle;
     let i = periods.findIndex((p) => cycleStart < p.until);
     if (i < 0) i = periods.length - 1;
-    split = i === 0 ? s.split1 : s.split2;
+    split = i === 0 ? s.split1 : i === 1 ? s.split2 : s.split3;
   }
   return phases.map((p) =>
     p.kind === 'left'
@@ -36,8 +37,9 @@ export function fixedGreens(world: World, time: number): number[] {
 export function createFixedTime(): Controller {
   return {
     kind: 'fixed',
-    decide(world) {
+    decide(world, inter, dt) {
       const s = world.settings;
+      const st = inter.state;
       const phases = phasesOf(world.level, s);
       const greens = fixedGreens(world, world.time);
       const hasPed = phases.some((p) => p.kind === 'ped');
@@ -46,11 +48,44 @@ export function createFixedTime(): Controller {
       const cycle = hasPed
         ? greens.reduce((a, g, i) => a + g + clears[i], 0)
         : greens.reduce((a, g) => a + g, 0) + phases.length * clear;
-      let t = world.time % cycle;
-      let phase = 0;
-      while (phase < phases.length - 1 && t >= greens[phase] + clears[phase]) {
-        t -= greens[phase] + clears[phase];
-        phase++;
+      // Posición en el ciclo. El reloj efectivo puede adelantarse o detenerse (st.shift) para dar prioridad;
+      // sin prioridad st.shift = 0 y el plan es exactamente el de tiempo fijo.
+      const locate = (clock: number) => {
+        let tt = clock % cycle;
+        let ph = 0;
+        while (ph < phases.length - 1 && tt >= greens[ph] + clears[ph]) {
+          tt -= greens[ph] + clears[ph];
+          ph++;
+        }
+        return { ph, tt };
+      };
+      let { ph: phase, tt: t } = locate(world.time + st.shift);
+      if (s.tsp === 1 || s.preempt === 1) {
+        const idx = Math.floor((world.time + st.shift) / cycle);
+        if (idx !== st.cycleIdx) {
+          st.cycleIdx = idx;
+          st.extUsed = 0;
+          st.cutUsed = 0;
+        }
+        const req = priorityRequest(world, phases);
+        if (req) {
+          const capExt = req.kind === 'amb' ? 25 : s.tspExt;
+          const capCut = req.kind === 'amb' ? 40 : s.tspCut;
+          const green = t < greens[phase];
+          if (phase === req.phase) {
+            // Extensión: se detiene el reloj mientras el vehículo con prioridad no alcance a llegar.
+            if (green && greens[phase] - t < req.eta + 2 && st.extUsed < capExt) {
+              st.shift -= dt;
+              st.extUsed += dt;
+            }
+          } else if (green && t >= s.minGreen && st.cutUsed < capCut) {
+            // Verde anticipado: se termina el verde actual (el amarillo y el todo-rojo se respetan).
+            const jump = Math.min(greens[phase] - t, capCut - st.cutUsed);
+            st.shift += jump;
+            st.cutUsed += jump;
+            ({ ph: phase, tt: t } = locate(world.time + st.shift));
+          }
+        }
       }
       const isPed = phases[phase].kind === 'ped';
       let state: Signal = 'red';

@@ -198,16 +198,27 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
     const Y = sy(p.y);
     if (Math.abs(X - c()) > c() + 30 || Math.abs(Y - c()) > c() + 30) return;
     const L = v.len * px;
-    const Wd = 2.4 * px;
+    const Wd = (v.kind === 'bus' ? 2.8 : 2.4) * px;
     ctx.save();
     ctx.translate(X, Y);
     ctx.rotate(p.angle);
     ctx.fillStyle = 'rgba(0,0,0,.25)';
     ctx.beginPath(); ctx.roundRect(-L / 2 + px * 0.3, -Wd / 2 + px * 0.4, L, Wd, Wd * 0.3); ctx.fill();
-    ctx.fillStyle = CAR_COLORS[v.id % CAR_COLORS.length];
+    ctx.fillStyle = v.kind === 'bus' ? '#f08c00' : v.kind === 'amb' ? '#ffffff' : CAR_COLORS[v.id % CAR_COLORS.length];
     ctx.beginPath(); ctx.roundRect(-L / 2, -Wd / 2, L, Wd, Wd * 0.3); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.75)';
     ctx.fillRect(L * 0.1, -Wd * 0.38, L * 0.2, Wd * 0.76);
+    if (v.kind === 'bus') {
+      ctx.fillStyle = 'rgba(40,60,90,.55)';
+      for (let i = -2; i <= 1; i++) ctx.fillRect(L * (0.05 * i) - L * 0.12, -Wd * 0.36, L * 0.12, Wd * 0.72);
+    } else if (v.kind === 'amb') {
+      ctx.fillStyle = '#e03131';
+      ctx.fillRect(-L * 0.45, -Wd * 0.12, L * 0.5, Wd * 0.24);
+      ctx.fillRect(-L * 0.2, -Wd * 0.4, L * 0.12, Wd * 0.8);
+      // Luz de emergencia que parpadea según el reloj de la simulación.
+      ctx.fillStyle = Math.floor(w.time * 4) % 2 === 0 ? '#ff2b2b' : '#2b6bff';
+      ctx.beginPath(); ctx.arc(L * 0.05, 0, Wd * 0.22, 0, 7); ctx.fill();
+    }
     if (v.v < 0.5) {
       ctx.fillStyle = '#ff6b6b';
       ctx.fillRect(-L / 2, -Wd * 0.4, px * 0.4, Wd * 0.25);
@@ -317,10 +328,33 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
     ctx.restore();
   }
 
+  /** Carril de autobús pintado cuando es exclusivo. */
+  function drawBusLanes(world: World) {
+    if (world.settings.busLane !== 1) return;
+    ctx.fillStyle = 'rgba(214,63,63,.55)';
+    for (const id of geo.laneIds) {
+      if (!geo.laneMoves[id].includes('B')) continue;
+      const leg = geo.laneLeg[id];
+      const i = Number(id.slice(1));
+      const d = DIR[leg];
+      const r = rightOf(d);
+      const a0 = H;
+      const a1 = VIEW + 5;
+      const l0 = i * W + 0.15;
+      const l1 = (i + 1) * W - 0.15;
+      const pts = [[a0, l0], [a1, l0], [a1, l1], [a0, l1]].map(([al, la]) => [sx(-d[0] * al + r[0] * la), sy(-d[1] * al + r[1] * la)]);
+      ctx.beginPath();
+      pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
   function draw(world: World, alpha: number) {
     if (!bg) resize();
     ctx.clearRect(0, 0, size, size);
     ctx.drawImage(bg!, 0, 0);
+    drawBusLanes(world);
     if (world.settings.mode === 1) drawDetectors(world);
     for (const id of geo.laneIds) for (const v of world.lanes[id]) drawVehicle(world, v, alpha);
     if (level.peds) drawPeds(world);

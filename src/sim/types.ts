@@ -1,6 +1,7 @@
 import type { Geometry } from './geometry';
 export type Approach = 'N' | 'E' | 'S' | 'W';
 export const APPROACHES: readonly Approach[] = ['N', 'E', 'S', 'W'];
+export type VehicleKind = 'car' | 'bus' | 'amb';
 export type Signal = 'green' | 'yellow' | 'red';
 /** Estado de cada grupo semafórico (una rama, o su flecha izquierda: NL, SL, EL, WL). */
 export type SignalCommands = Record<string, Signal>;
@@ -50,6 +51,12 @@ export interface LevelJson {
   explainer?: boolean;
   /** Peatones: llegadas por hora a cada cruce peatonal (uno por rama), con el mismo factor de demanda. */
   peds?: { demand: Partial<Record<Approach, number>> };
+  /** Vehículos especiales: autobuses (flujo por hora) y ambulancias (flujo o instantes exactos). */
+  special?: { kind: 'bus' | 'amb'; leg: Approach; perHour?: number; at?: number[] }[];
+  /** Parada de autobús: distancia a la línea de alto (m) y tiempo de ascenso y descenso (s). */
+  busStop?: { x: number; dwell: number };
+  /** Cómo se calcula el puntaje: demora de vehículos (por defecto), por persona, o combinada con la ambulancia. */
+  scoring?: 'veh' | 'persons' | 'amb';
   /** Presupuesto del nivel (miles de pesos ficticios) y costo de cada opción: costs[control][valor]. */
   budget?: number;
   costs?: Record<string, Record<string, number>>;
@@ -67,6 +74,7 @@ export interface Settings {
   /** Reparto por periodo (hora pico). */
   split1: number;
   split2: number;
+  split3: number;
   yellow: number;
   allRed: number;
   /** Factor de la demanda (1 = la del nivel). Lo fijan los escenarios de cada dificultad; el jugador no lo ve. */
@@ -76,6 +84,14 @@ export interface Settings {
   leftEW: number;
   /** Verde de cada flecha izquierda (s). */
   leftGreen: number;
+  /** Carril exclusivo de autobús (0 compartido, 1 exclusivo) en los carriles marcados con B. */
+  busLane: number;
+  /** Prioridad al transporte público: 0 apagada, 1 prende; máximo de extensión y de recorte del verde por ciclo (s). */
+  tsp: number;
+  tspExt: number;
+  tspCut: number;
+  /** Prioridad a ambulancias (preemption): 0 apagada, 1 encendida. */
+  preempt: number;
   /** Peatones: 0 caminan junto con el tráfico paralelo, 1 fase peatonal exclusiva. */
   pedMode: number;
   /** Segundos de «caminar» al inicio del verde paralelo (peatones con el tráfico). */
@@ -98,11 +114,17 @@ export const DEFAULT_SETTINGS: Settings = {
   split: 50,
   split1: 50,
   split2: 50,
+  split3: 50,
   yellow: 3.5,
   allRed: 1,
   leftNS: 0,
   leftEW: 0,
   leftGreen: 8,
+  busLane: 0,
+  tsp: 0,
+  tspExt: 10,
+  tspCut: 12,
+  preempt: 0,
   pedMode: 0,
   walk: 7,
   pedGreen: 14,
@@ -116,6 +138,10 @@ export const DEFAULT_SETTINGS: Settings = {
 export interface Vehicle {
   id: number;
   approach: Approach;
+  kind: VehicleKind;
+  /** Parada de autobús: segundos de espera que le quedan y si ya la hizo. */
+  dwellLeft: number;
+  stopDone: boolean;
   /** Carril (p. ej. 'N0') y movimiento elegido al llegar. */
   lane: string;
   move: 'L' | 'T' | 'R';
@@ -162,6 +188,8 @@ export interface Stats {
   sumPedDelay: number;
   /** Peatones que cruzaron con el semáforo en contra (penalizados en su demora). */
   pedRisk: number;
+  /** Demora acumulada y cantidad por tipo de vehículo que ya cruzó la línea de alto. */
+  kinds: Record<string, { n: number; sum: number }>;
   /** Eventos de riesgo: cruces en rojo y coincidencias de fases distintas dentro de la caja. */
   conflicts: number;
 }
@@ -179,7 +207,10 @@ export interface World {
   gapRng: { s: number };
   geo: Geometry;
   nextArrival: Record<Approach, number>;
-  pending: Record<string, { t: number; move: 'L' | 'T' | 'R' }[]>;
+  specialRng: { s: number };
+  nextSpecial: number[];
+  specialIdx: number[];
+  pending: Record<string, { t: number; move: 'L' | 'T' | 'R'; kind: VehicleKind }[]>;
   lanes: Record<string, Vehicle[]>;
   /** Pares de vehículos en conflicto activos (para contar eventos nuevos). */
   pairs: Set<string>;
@@ -206,5 +237,8 @@ export interface Metrics {
   throughputPerHour: number;
   /** Demora media de los peatones (s) y puntaje del nivel (demora por persona si hay peatones; si no, la de los vehículos). */
   pedDelay: number;
+  /** Demora media de autobuses y de ambulancias (0 si no hay). */
+  busDelay: number;
+  ambDelay: number;
   score: number;
 }
