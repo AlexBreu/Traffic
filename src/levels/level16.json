@@ -1,0 +1,198 @@
+{
+  "id": 16,
+  "i18n": "level16",
+  "concept": "school",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 300,
+    "E": 300,
+    "S": 300,
+    "W": 300
+  },
+  "defaults": {
+    "cycle": 60,
+    "walk": 7,
+    "pedGreen": 14,
+    "pedMode": 1,
+    "pedButton": 0
+  },
+  "controls": {
+    "hobbie": [
+      "pedButton"
+    ],
+    "entusiasta": [
+      "pedMode",
+      "pedButton",
+      "cycle"
+    ],
+    "profesional": [
+      "pedMode",
+      "pedButton",
+      "walk",
+      "pedGreen",
+      "cycle",
+      "split"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      25.8,
+      33.7,
+      49.5
+    ],
+    "entusiasta": [
+      23.4,
+      28.2,
+      37.6
+    ],
+    "profesional": [
+      22.5,
+      25.7,
+      32.1
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level16.explain.good"
+    },
+    {
+      "when": "pedButton==0",
+      "key": "level16.explain.always"
+    },
+    {
+      "when": "pedMode==0",
+      "key": "level16.explain.concurrent"
+    },
+    {
+      "key": "level16.explain.good"
+    }
+  ],
+  "turns": {
+    "N": {
+      "L": 0,
+      "T": 0.7,
+      "R": 0.3
+    },
+    "E": {
+      "L": 0,
+      "T": 0.7,
+      "R": 0.3
+    },
+    "S": {
+      "L": 0,
+      "T": 0.7,
+      "R": 0.3
+    },
+    "W": {
+      "L": 0,
+      "T": 0.7,
+      "R": 0.3
+    }
+  },
+  "peds": {
+    "demand": {
+      "N": 120,
+      "E": 120,
+      "S": 120,
+      "W": 120
+    },
+    "periods": [
+      {
+        "until": 200,
+        "demand": {
+          "N": 120,
+          "E": 120,
+          "S": 120,
+          "W": 120
+        }
+      },
+      {
+        "until": 320,
+        "demand": {
+          "N": 1400,
+          "E": 1400,
+          "S": 1400,
+          "W": 1400
+        }
+      },
+      {
+        "until": 620,
+        "demand": {
+          "N": 120,
+          "E": 120,
+          "S": 120,
+          "W": 120
+        }
+      },
+      {
+        "until": 740,
+        "demand": {
+          "N": 1400,
+          "E": 1400,
+          "S": 1400,
+          "W": 1400
+        }
+      },
+      {
+        "until": 900,
+        "demand": {
+          "N": 120,
+          "E": 120,
+          "S": 120,
+          "W": 120
+        }
+      }
+    ]
+  },
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "pedButton": 1
+      },
+      "delay": 19.81959249999253
+    },
+    "entusiasta": {
+      "settings": {
+        "pedMode": 1,
+        "pedButton": 1,
+        "cycle": 60
+      },
+      "delay": 20.885250297698946
+    },
+    "profesional": {
+      "settings": {
+        "pedMode": 0,
+        "pedButton": 0,
+        "walk": 7,
+        "pedGreen": 14,
+        "cycle": 60,
+        "split": 50
+      },
+      "delay": 21.41898554197843
+    }
+  }
+}

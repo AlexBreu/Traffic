@@ -408,5 +408,21 @@
   "level15.learn.how": "Desfase ideal ≈ distancia entre cruces ÷ velocidad ≈ 240 m ÷ 13,9 m/s ≈ 17 s (módulo el ciclo). En el sentido contrario el desfase ideal es el opuesto, así que ambos sentidos solo coinciden si el ciclo es cercano al doble del tiempo de viaje; si no, hay un compromiso entre sentidos.",
   "level15.explain.good": "Los desfases siguen el tiempo de viaje entre cruces: los pelotones llegan con verde y paran mucho menos. Con dos sentidos, el mejor plan es un compromiso, no el ideal de un solo sentido.",
   "level15.explain.none": "Con todos los relojes iguales, cada cruce libera su fila justo cuando el siguiente ya está en rojo o ya pasó su verde: los pelotones se detienen en cada cruce.",
-  "level15.explain.partial": "Desfasaste los cruces, pero no al ritmo del tiempo de viaje, o favoreciste un sentido a costa del otro: todavía hay pelotones que llegan con rojo."
+  "level15.explain.partial": "Desfasaste los cruces, pero no al ritmo del tiempo de viaje, o favoreciste un sentido a costa del otro: todavía hay pelotones que llegan con rojo.",
+  "level16.name": "Cruce escolar",
+  "level16.concept": "Fase peatonal a demanda",
+  "level16.story": "«Frente a la primaria de Santa Elena, en los minutos de entrada y de salida cruzan más de mil personas por hora; el resto del día casi nadie. La directora pide un paso seguro que no ahogue la calle todo el día.»",
+  "level16.intro": "La demanda peatonal se concentra en dos ventanas cortas (la entrada y la salida de la escuela) y el resto del tiempo es baja. Con el botón peatonal, la fase peatonal exclusiva solo se activa si hay alguien esperando; sin botón se repite en todos los ciclos aunque no haya nadie. Medimos la demora por persona.",
+  "level16.goal": "Meta: demora media por persona de {s3} s o menos para 3 estrellas.",
+  "control.pedButton.label": "Botón peatonal",
+  "control.pedButton.help": "Sin botón: la fase peatonal ocurre en todos los ciclos. Con botón: solo si hay peatones esperando.",
+  "control.pedButton.why": "El botón devuelve a los vehículos el tiempo de la fase peatonal cuando no hace falta, y la mantiene cuando hay mucha gente.",
+  "control.pedButton.opt0": "Sin botón",
+  "control.pedButton.opt1": "Con botón",
+  "level16.learn.what": "Una fase peatonal a demanda (con botón o con detección) se activa solo cuando hay peatones esperando, en lugar de repetirse en cada ciclo. Un cruce escolar la combina con picos muy cortos de demanda a horas fijas.",
+  "level16.learn.why": "Si la demanda peatonal es muy variable, una fase fija desperdicia tiempo de los vehículos casi todo el día, o deja esperar de más a la gente en el pico. La fase a demanda ajusta el servicio a la necesidad real.",
+  "level16.learn.how": "El tiempo mínimo de cruce sigue siendo ancho ÷ velocidad peatonal (para niños se usa 1,0 m/s o menos). Con botón, la espera máxima de un peatón es el ciclo más la fase; sin botón, la fase siempre está en el ciclo.",
+  "level16.explain.good": "El botón le devolvió a los vehículos el tiempo de la fase peatonal cuando no había nadie y la mantuvo en los picos de entrada y de salida.",
+  "level16.explain.always": "Sin botón, la fase peatonal ocupa tiempo del ciclo incluso cuando nadie espera: los vehículos pagan todo el día por dos picos de unos minutos.",
+  "level16.explain.concurrent": "Con peatones y giros compartiendo el verde, los vehículos que giran se detienen en el cruce cuando hay mucha gente, y aparece el riesgo."
 }

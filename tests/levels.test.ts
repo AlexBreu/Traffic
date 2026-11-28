@@ -20,6 +20,7 @@ const SOLUTION: Record<number, Partial<Settings>> = {
   13: { split2: 20 },
   14: { form: 1 },
   15: { offset2: 30, offset3: 0 },
+  16: { pedButton: 1 },
 };
 
 const stars = (id: number, s: Partial<Settings>) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import { createWorld, getMetrics, pedCrossTime, phasesOf, runFor, DEFAULT_SETTINGS } from '../src/sim';
+import { createWorld, evaluate, getMetrics, pedCrossTime, phasesOf, runFor, DEFAULT_SETTINGS } from '../src/sim';
 
 const level = LEVELS.find((l) => l.id === 9)!;
 
@@ -63,5 +63,29 @@ describe('peatones', () => {
     runFor(w, 120);
     const m = getMetrics(w);
     expect(m.score).toBe(m.meanDelay);
+  });
+});
+
+describe('cruce escolar: botón peatonal', () => {
+  const school = LEVELS.find((l) => l.id === 16)!;
+  it('la demanda peatonal se concentra en las ventanas de entrada y salida', () => {
+    const w = createWorld(school, 1, {});
+    let inWindow = 0;
+    let outside = 0;
+    for (let i = 0; i < 9000; i++) {
+      const before = w.stats.pedCrossed + w.peds.N.waiting.length + w.peds.E.waiting.length + w.peds.S.waiting.length + w.peds.W.waiting.length;
+      runFor(w, 0.1);
+      const after = w.stats.pedCrossed + w.peds.N.waiting.length + w.peds.E.waiting.length + w.peds.S.waiting.length + w.peds.W.waiting.length;
+      const t = w.time;
+      if ((t > 200 && t < 320) || (t > 620 && t < 740)) inWindow += Math.max(0, after - before);
+      else outside += Math.max(0, after - before);
+    }
+    // Las ventanas duran 240 s de 900 y concentran la mayor parte de la gente.
+    expect(inWindow).toBeGreaterThan(2 * outside);
+  });
+  it('con botón la fase peatonal se salta cuando nadie espera: más verde para los vehículos', () => {
+    const a = evaluate(school, { pedButton: 0 }, school.seeds, 'hobbie');
+    const b = evaluate(school, { pedButton: 1 }, school.seeds, 'hobbie');
+    expect(b.meanDelay).toBeLessThan(a.meanDelay);
   });
 });

@@ -352,5 +352,16 @@
       80,
       90
     ]
+  },
+  "pedButton": {
+    "kind": "choice",
+    "options": [
+      0,
+      1
+    ],
+    "grid": [
+      0,
+      1
+    ]
   }
 }

@@ -255,6 +255,16 @@ Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alt
 - **Corredor (nivel 15, «Onda verde: tres cruces»):** `level.network.count` cruces iguales en fila, conectados por las ramas O y E (`sim/network.ts`, interfaz común `Simulation` para un cruce o un corredor). Un vehículo que sale de un cruce por el este (u oeste) aparece al inicio de la rama contraria del vecino en ese mismo instante: la distancia entre cruces es la de la salida (80 m) más la de la llegada (150 m) más la caja, ≈ 240 m ≈ 17 s a 13,9 m/s. Cada cruce usa su propia semilla y su desfase de reloj (`offset2`, `offset3`, aplicados como `state.shift`, el mismo mecanismo de la prioridad semafórica). La demora del corredor es la media sobre todos los pasos por cruce (cada vehículo cuenta una vez por cruce que atraviesa).
 - **Limitaciones del corredor:** el pelotón no se dispersa en el tramo (todos viajan a la misma velocidad libre; en la realidad el pelotón se abre con la distancia), los vehículos no giran hacia otro cruce (las ramas N y S solo reciben llegadas propias) y no hay red 2×2 ni adaptativa en red todavía.
 
+### Cruce escolar (2026-11-27)
+
+- **Nivel 16:** la demanda de peatones tiene periodos (`level.peds.periods`): dos ventanas de 2 min (entrada y salida) con 1 400 personas/h por cruce y 120 el resto. El control `pedButton` activa la **fase peatonal a demanda**: si al empezar la fase exclusiva no hay peatones esperando, se salta completa (mismo mecanismo de reloj desplazable que la prioridad semafórica). Con botón baja la demora por persona (≈ 21,7 → 19,8 s) y desaparece el riesgo de vehículos atravesados.
+- **Margen estrecho:** la mejora es de ≈ 10 %, así que los umbrales de estrellas quedan juntos. En Profesional el mejor plan hallado no usa fase exclusiva (peatones con el tráfico, sin botón): con 120 personas/h fuera de los picos y giros solo a la derecha, la fase exclusiva cuesta más de lo que ahorra en esa combinación. No se forzó el resultado.
+- **Ciclovía (no incluida):** habría sido una variante del mecanismo de peatones con otra velocidad y otro cruce; no se hizo.
+
+### Pendiente del alcance original
+
+Retornos, rampa de incorporación, ciclovía, cruce con ferrocarril, incidente con desvío, falla de semáforo (intermitente), red 2×2 adaptativa, red con transporte público y emergencias, y los dos corredores reales (León y Querétaro, que siguen como `PENDIENTE` hasta tener datos abiertos verificados). También queda el neerlandés (archivado) y el control en vivo durante la corrida (hoy el jugador responde con el plan, no con clics).
+
 ## 14. Reglas para el agente
 
 1. Un hito a la vez; commits pequeños y descriptivos.

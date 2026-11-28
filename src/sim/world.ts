@@ -123,7 +123,7 @@ export function createWorld(baseLevel: LevelJson, seed: number, settings?: Parti
     world.specialIdx[i] = 0;
     world.nextSpecial[i] = sp.at ? (sp.at[0] ?? Infinity) : exponential(world.specialRng, (sp.perHour ?? 0) * s.demandScale);
   });
-  if (level.peds) for (const a of APPROACHES) world.nextPed[a] = exponential(world.pedRng, (level.peds.demand[a] ?? 0) * s.demandScale);
+  if (level.peds) for (const a of APPROACHES) world.nextPed[a] = nextPedTime(world, a, 0);
   world.intersection.signals = world.intersection.controller.decide(world, world.intersection, DT);
   return world;
 }
@@ -147,6 +147,22 @@ function nextArrival(world: World, a: Approach, from: number): number {
   }
 }
 
+/** Próxima llegada de un peatón a un cruce: como las de los vehículos, con demanda por periodos si la hay. */
+function nextPedTime(world: World, leg: Approach, from: number): number {
+  const peds = world.level.peds!;
+  const k = world.settings.demandScale;
+  if (!peds.periods) return from + exponential(world.pedRng, (peds.demand[leg] ?? 0) * k);
+  let t = from;
+  for (;;) {
+    let i = peds.periods.findIndex((p) => t < p.until);
+    const last = i < 0 || i === peds.periods.length - 1;
+    if (i < 0) i = peds.periods.length - 1;
+    const dt = exponential(world.pedRng, (peds.periods[i].demand[leg] ?? 0) * k);
+    if (last || t + dt < peds.periods[i].until) return t + dt;
+    t = peds.periods[i].until;
+  }
+}
+
 /** Tiempo (s) que tarda un peatón en cruzar la calzada de una rama (1,2 m/s). */
 export function pedCrossTime(world: World, leg: Approach): number {
   return (2 * world.geo.lanesOfLeg[leg].length * world.geo.laneWidth) / 1.2;
@@ -155,13 +171,11 @@ export function pedCrossTime(world: World, leg: Approach): number {
 /** Peatones: llegan, esperan el «caminar», cruzan juntos y, si esperan demasiado, cruzan por su cuenta (riesgo). */
 function stepPeds(world: World): void {
   const t = world.time;
-  const peds = world.level.peds!;
   for (const leg of world.geo.legs) {
     const st = world.peds[leg];
-    const rate = (peds.demand[leg] ?? 0) * world.settings.demandScale;
     while (world.nextPed[leg] <= t) {
       st.waiting.push({ t: world.nextPed[leg], tol: 60 + 40 * nextRandom(world.pedRng) });
-      world.nextPed[leg] += exponential(world.pedRng, rate);
+      world.nextPed[leg] = nextPedTime(world, leg, world.nextPed[leg]);
     }
     const cross = pedCrossTime(world, leg);
     const w = world.pedWindow[leg];

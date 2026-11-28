@@ -50,7 +50,7 @@ export interface LevelJson {
   /** Nivel de demostración: enseña un mecanismo y prepara el siguiente nivel. */
   explainer?: boolean;
   /** Peatones: llegadas por hora a cada cruce peatonal (uno por rama), con el mismo factor de demanda. */
-  peds?: { demand: Partial<Record<Approach, number>> };
+  peds?: { demand: Partial<Record<Approach, number>>; periods?: { until: number; demand: Partial<Record<Approach, number>> }[] };
   /** Vehículos especiales: autobuses (flujo por hora) y ambulancias (flujo o instantes exactos). */
   special?: { kind: 'bus' | 'amb'; leg: Approach; perHour?: number; at?: number[] }[];
   /** Parada de autobús: distancia a la línea de alto (m) y tiempo de ascenso y descenso (s). */
@@ -107,6 +107,8 @@ export interface Settings {
   preempt: number;
   /** Peatones: 0 caminan junto con el tráfico paralelo, 1 fase peatonal exclusiva. */
   pedMode: number;
+  /** Botón peatonal: 0 la fase peatonal exclusiva ocurre en todos los ciclos; 1 solo si hay peatones esperando. */
+  pedButton: number;
   /** Segundos de «caminar» al inicio del verde paralelo (peatones con el tráfico). */
   walk: number;
   /** Verde de la fase peatonal exclusiva (s). */
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tspExt: 10,
   tspCut: 12,
   preempt: 0,
+  pedButton: 0,
   pedMode: 0,
   walk: 7,
   pedGreen: 14,

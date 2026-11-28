@@ -1,14 +1,22 @@
 # Ingeniero de tránsito
 
-Juego web para aprender **Sistemas Inteligentes de Transporte (ITS)** controlando cruces: semáforos de tiempo fijo, actuados, prioridad a emergencias, redes y más. Audiencia: estudiantes de ingeniería y urbanismo. Español primero.
+Juego web para aprender **Sistemas Inteligentes de Transporte (ITS)** controlando cruces. Audiencia: estudiantes de ingeniería y urbanismo. Español.
 
-**Estado: maqueta.** Ocho niveles; los dos últimos introducen vueltas (giro izquierdo permitido o protegido) y el cruce en T. Capítulo 1 de [`docs/SPEC.md`](docs/SPEC.md) jugable en dificultad Hobbie: seis niveles en un cruce de 4 ramas (tiempo fijo, reparto de verdes, amarillo y todo-rojo, hora pico, semáforo actuado, verde mínimo y máximo), con desbloqueo por estrellas. Español y neerlandés.
+**Estado: maqueta avanzada.** 14 niveles en cinco capítulos, cada uno en tres dificultades (Hobbie, Entusiasta, Profesional), con historia (ciudad ficticia de Santa Elena), presupuesto, sonido, explicaciones («Aprende») y un informe técnico imprimible en Profesional.
 
 Demo: https://alexbreu.github.io/Traffic/
 
-## Cómo se juega
+## Qué se aprende
 
-Ajusta el plan del semáforo y mira la corrida de 15 minutos simulados. Cuanto menor la demora media por vehículo (promedio de 5 corridas con semillas fijas) y sin eventos de riesgo, más estrellas. Al terminar, el juego explica qué pasó con el nombre técnico real. Con 1 estrella se abre el siguiente nivel.
+| Capítulo | Temas |
+|---|---|
+| 1 · Fundamentos | tiempo fijo y ciclo, reparto de verdes, amarillo y todo-rojo, plan por periodo, semáforo actuado, verde mínimo y máximo |
+| 2 · Vueltas y tipos de cruce | giro a la izquierda permitido o protegido, cruce en T, glorieta o semáforo |
+| 3 · Peatones y transporte | fase peatonal, cruce escolar (fase a demanda), prioridad al autobús |
+| 4 · Emergencias y fallas | ambulancia (preemption), evento masivo |
+| 5 · Corredores y redes | onda verde en tres cruces conectados |
+
+Cada nivel se evalúa con **5 semillas fijas** y, en Entusiasta y Profesional, también con un día de más tráfico: el puntaje es el promedio. Un plan con eventos de riesgo o que se pasa del presupuesto no aprueba (0 estrellas); el plan por defecto de cada nivel tampoco aprueba.
 
 ## Desarrollo
 
@@ -16,30 +24,33 @@ Requiere Node 20+.
 
 ```bash
 npm install
-npm run dev        # servidor local con recarga
-npm test           # pruebas de sim/ (Vitest, sin navegador)
-npm run build      # dist/ estático
-npm run preview    # sirve dist/
-npm run barrido -- 3   # barre los controles de un nivel (demora y eventos de riesgo) para calibrar sus umbrales
+npm run dev                  # servidor local con recarga
+npm test                     # pruebas (Vitest, sin navegador): sim/, niveles, glorieta, peatones, corredor…
+npm run build                # dist/ estático
+npm run barrido -- 3         # barre los controles de un nivel (calibración a mano)
+npm run calibrar -- 9        # busca el mejor plan de cada dificultad y fija umbrales (escribe en el JSON del nivel)
+npm run umbrales -- 9        # recalcula umbrales a partir del mejor plan ya guardado
 ```
+
+Utilidades para probar en el navegador (parámetros de la URL): `?nivel=N` abre un nivel, `&dif=entusiasta|profesional`, `&t=SEGUNDOS` adelanta la simulación, `&set=cycle:60,form:1` fija valores del plan, `&unlock=1` abre todos los niveles.
 
 ## Arquitectura
 
 ```
-src/sim/      simulación pura (sin DOM): createWorld, step, getMetrics, controladores,
-              geometry.ts (carriles, trayectorias y conflictos), phases.ts (fases y grupos)
-src/render/   dibuja el estado de sim/ en Canvas 2D
-src/ui/       panel, KPIs, gráfica, resultado, progreso (localStorage)
-src/levels/   niveles en JSON
-src/i18n/     textos (es.json, nl.json)
-tests/        pruebas de sim/
+src/sim/      simulación pura (sin DOM): world.ts (vehículos, IDM, vueltas, peatones, glorieta),
+              geometry.ts (carriles, trayectorias, conflictos), phases.ts, controllers/ (fijo, actuado,
+              prioridad, ninguno), network.ts (corredores), evaluate.ts (escenarios), webster.ts
+src/render/   dibuja el estado de sim/ en Canvas 2D a partir de la geometría
+src/ui/       menú por capítulos, nivel, KPI, gráfica, informe, progreso (localStorage)
+src/levels/   niveles en JSON + controles + orden de campaña
+src/i18n/     textos (es.json)
+tests/        pruebas; golden.test.ts fija los resultados exactos de cada nivel
+docs/         SPEC.md (decisiones y limitaciones) y archivo/ (textos en neerlandés archivados)
 ```
 
-La simulación es determinista: paso fijo de 0,1 s, RNG con semilla propia, tiempo contado en pasos enteros. Misma semilla, mismas métricas.
+La simulación es determinista: paso fijo de 0,1 s, RNG con semilla propia (llegadas, vueltas, peatones, vehículos especiales y huecos usan flujos aparte), tiempo contado en pasos enteros. Misma semilla, mismas métricas.
 
-## Próximos hitos
-
-Dificultades Entusiasta y Profesional · controladores restantes (ambulancia, TSP) · M5 restante (cambios de carril, glorieta, retornos, rampas) · historia, presupuesto e imprevistos · modo ciudad real (OpenStreetMap, antes/después, informe) · M8 pulido e inglés. Detalle y decisiones abiertas en [`docs/SPEC.md`](docs/SPEC.md).
+Las decisiones, los supuestos y las **limitaciones conocidas** (por ejemplo, el carril exclusivo de autobús que se retiró porque el modelo lo empeoraba) están en [`docs/SPEC.md`](docs/SPEC.md). Los datos son **ilustrativos**, no de una ciudad real.
 
 ## Licencia
 

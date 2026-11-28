@@ -60,6 +60,14 @@ export function createFixedTime(): Controller {
         return { ph, tt };
       };
       let { ph: phase, tt: t } = locate(world.time + st.shift);
+      // Botón peatonal: sin peatones esperando, la fase peatonal exclusiva se salta completa.
+      if (hasPed && s.pedButton === 1 && phases[phase].kind === 'ped' && t < 2 * dt) {
+        const waiting = world.geo.legs.some((l) => world.peds[l].waiting.length > 0);
+        if (!waiting) {
+          st.shift += greens[phase] + clears[phase] - t;
+          ({ ph: phase, tt: t } = locate(world.time + st.shift));
+        }
+      }
       if (s.tsp === 1 || s.preempt === 1) {
         const idx = Math.floor((world.time + st.shift) / cycle);
         if (idx !== st.cycleIdx) {
