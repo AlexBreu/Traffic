@@ -349,7 +349,9 @@ export function mountApp(root: HTMLElement): void {
       const pedChip = level.peds ? (() => { const open = level.phases.length > 0 && Object.values(world.pedWindow).some((w) => w.open); return `<span class="chip ${open ? 'green' : 'red'}"><i></i>${t(open ? 'ped.walk' : 'ped.wait')}</span>`; })() : '';
       const nodeChips = level.network ? sim.worlds.map((w, i) => { const sg = w.intersection.signals.E; return `<span class="chip ${sg}"><i></i>${t('node.n', { n: i + 1 })}: ${t('phase.ew')} ${t('signal.' + sg)}</span>`; }).join('') : '';
       $('signals').innerHTML = level.network ? nodeChips : world.level.ring ? `<span class="chip green"><i></i>${t('ring.chip')}</span>` : pedChip + phasesOf(world.level, plan)
-        .map((p, i) => {
+        .map((p, i) => (p.kind === 'ped' ? '' : { p, i }))
+        .filter((x): x is { p: ReturnType<typeof phasesOf>[number]; i: number } => x !== '')
+        .map(({ p, i }) => {
           const sg = sig[p.groups[0]];
           return `<span class="chip ${sg}"><i></i>${phaseName(i)}: ${t('signal.' + sg)}</span>`;
         })
