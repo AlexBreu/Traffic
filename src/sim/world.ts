@@ -1,9 +1,10 @@
 import { exponential, nextRandom } from './rng';
-import { isBusLane } from './geometry';
+import { isBusLane, pointAt } from './geometry';
+import { createNone } from './controllers/none';
 import { geometryOf, OPPOSITE, type Move, type Path } from './geometry';
 import { createFixedTime } from './controllers/fixed';
 import { createActuated } from './controllers/actuated';
-import { groupOfVehicle, groupsOf } from './phases';
+import { effectiveLevel, groupOfVehicle, groupsOf } from './phases';
 import {
   APPROACHES,
   type LevelJson,
@@ -55,12 +56,18 @@ export const CAR = {
   /** Cuánto baja el hueco crítico por cada segundo de espera (impaciencia) y su mínimo (s). */
   impatience: 0.05,
   gapFloor: 1.4,
+  /** Hueco crítico de referencia en una glorieta (s): menor que el de la izquierda porque se acepta con la corriente en movimiento. */
+  ringNeed: 3.6,
+  /** Velocidad máxima dentro de una glorieta (m/s). */
+  vRing: 7,
   /** La decisión de ceder el paso se evalúa a esta distancia de la línea de alto (m). */
   yieldZone: 10,
 };
 
-export function createWorld(level: LevelJson, seed: number, settings?: Partial<Settings>): World {
-  const s: Settings = { ...DEFAULT_SETTINGS, ...level.defaults, ...settings };
+export function createWorld(baseLevel: LevelJson, seed: number, settings?: Partial<Settings>): World {
+  const s: Settings = { ...DEFAULT_SETTINGS, ...baseLevel.defaults, ...settings };
+  // La forma alternativa (p. ej. glorieta) sustituye al nivel base cuando `settings.form` = 1.
+  const level = effectiveLevel(baseLevel, s);
   const geo = geometryOf(level);
   const lanes: Record<string, Vehicle[]> = {};
   const pending: Record<string, { t: number; move: Move; kind: VehicleKind }[]> = {};
@@ -86,6 +93,8 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
     specialIdx: [],
     lanes,
     pairs: new Set<string>(),
+    fed: { N: false, E: false, S: false, W: false },
+    exits: [],
     pedRng: { s: (seed ^ 0x27d4eb2d) >>> 0 },
     nextPed: { N: Infinity, E: Infinity, S: Infinity, W: Infinity },
     peds: {
@@ -103,8 +112,8 @@ export function createWorld(level: LevelJson, seed: number, settings?: Partial<S
     intersection: {
       id: 'main',
       signals: {},
-      controller: s.mode === 1 ? createActuated() : createFixedTime(),
-      state: { phase: 0, sub: 0, timer: 0, gap: 0, shift: 0, extUsed: 0, cutUsed: 0, cycleIdx: 0 },
+      controller: level.ring ? createNone() : s.mode === 1 ? createActuated() : createFixedTime(),
+      state: { phase: 0, sub: 0, timer: 0, gap: 0, shift: s.nodeOffset, extUsed: 0, cutUsed: 0, cycleIdx: 0 },
     },
     stats: { generated: 0, crossed: 0, exited: 0, sumDelayCrossed: 0, stops: 0, maxQueue: 0, conflicts: 0, pedCrossed: 0, sumPedDelay: 0, pedRisk: 0, kinds: {} },
   };
@@ -179,6 +188,14 @@ function stepPeds(world: World): void {
     }
     st.crossing = st.crossing.filter((c) => c.end > t);
   }
+}
+
+/** Llegada desde otro cruce (corredor): el vehículo aparece al inicio de la rama en el instante dado. */
+export function injectArrival(world: World, leg: Approach, t: number, kind: VehicleKind = 'car'): void {
+  const move = chooseMove(world, leg);
+  const id = kind === 'car' ? chooseLane(world, leg, move) : chooseSpecialLane(world, leg, kind);
+  if (id) world.pending[id].push({ t, move: kind === 'car' ? move : 'T', kind });
+  world.stats.generated++;
 }
 
 /** Movimiento de un vehículo que llega por la rama a. Usa su propio RNG: no altera las llegadas. */
@@ -268,6 +285,59 @@ function gapOK(world: World, v: Vehicle): boolean {
   return true;
 }
 
+/**
+ * Entrada a una glorieta: holgura (s) entre el momento en que el vehículo llegaría al punto de incorporación
+ * y el momento en que llega el que ya circula. Infinity si nadie lo amenaza.
+ */
+function ringSlack(world: World, v: Vehicle): number {
+  const mine = pathOf(world, v);
+  let slack = Infinity;
+  for (const id of world.geo.laneIds) {
+    if (id === v.lane) continue;
+    for (const u of world.lanes[id]) {
+      if (!u.crossed && !u.committed) continue; // cuentan los que circulan y los que ya aceptaron entrar; los demás ceden por su cuenta
+      const c = world.geo.conflicts[mine.key]?.[u.lane + u.move];
+      if (!c) continue;
+      if (u.x - u.len > c.sB + 2) {
+        // Va adelante: solo estorba si la glorieta está atascada justo delante de mi incorporación (no se entra sin espacio).
+        if (u.x - u.len < c.sB + 14 && u.v < 2.5) slack = -Infinity;
+        continue;
+      }
+      const du = c.sB - u.x;
+      const tt = du <= 0 ? 0 : Math.min(du / Math.max(u.v, 0.1), (-u.v + Math.sqrt(u.v * u.v + 2 * CAR.a * du)) / CAR.a);
+      const vz = Math.min(v.v, CAR.vRing);
+      const reach = (-v.x + c.sA) / Math.max(Math.min(v.v, CAR.vRing * 1.3), 3) + (-vz + Math.sqrt(vz * vz + 2 * CAR.a * 2)) / CAR.a;
+      slack = Math.min(slack, tt - reach);
+    }
+  }
+  return slack;
+}
+
+/** Vehículo más cercano por delante, en el espacio, entre los que ya están en la glorieta (cualquier carril). */
+function spaceLeader(world: World, v: Vehicle): { gap: number; u: Vehicle } | null {
+  const me = pointAt(pathOf(world, v), v.x);
+  const cos = Math.cos(me.angle);
+  const sin = Math.sin(me.angle);
+  let best: { gap: number; u: Vehicle } | null = null;
+  for (const id of world.geo.laneIds) {
+    if (id === v.lane) continue;
+    for (const u of world.lanes[id]) {
+      if (u.x < -1) continue;
+      const up = pointAt(pathOf(world, u), u.x - u.len / 2);
+      const dx = up.x - me.x;
+      const dy = up.y - me.y;
+      const f = dx * cos + dy * sin;
+      const l = -dx * sin + dy * cos;
+      // Solo cuenta el que va por delante y en un sentido parecido (no el que se incorpora de lado).
+      if (f > 0.3 && f < 30 && Math.abs(l) < 2.4 && Math.cos(up.angle - me.angle) > 0.5) {
+        const gap = f - u.len / 2;
+        if (!best || gap < best.gap) best = { gap, u };
+      }
+    }
+  }
+  return best;
+}
+
 export function step(world: World, dt: number = DT): void {
   if (dt !== DT) throw new Error('step: el paso fijo es DT; la velocidad ×N solo repite pasos');
   const { level, stats, geo } = world;
@@ -330,7 +400,21 @@ export function step(world: World, dt: number = DT): void {
       }
       // Izquierda permitida: cede el paso al tráfico opuesto; con el amarillo, el primero de la fila despeja.
       let yieldStop = false;
-      if (veh.move === 'L' && group === veh.approach && !veh.crossed) {
+      if (level.ring && (i === 0 || lane[i - 1].crossed) && !veh.crossed && !veh.committed && -veh.x < CAR.yieldZone) {
+        // Glorieta: se cede el paso al que ya circula. La impaciencia baja la holgura exigida: con la espera larga
+        // se acepta un hueco más corto. No se cuenta como evento de riesgo (en una glorieta los choques graves a
+        // ángulo recto no existen); el costo de una glorieta saturada es la demora, que sí se mide.
+        const slack = ringSlack(world, veh);
+        // Nunca se acepta un hueco negativo (chocarían): la impaciencia solo acorta la holgura de seguridad.
+        const need = Math.max(0.3, critGap(veh) - CAR.ringNeed);
+        if (slack >= need) {
+          veh.committed = true;
+        } else {
+          yieldStop = true;
+          veh.waited += dt;
+        }
+      }
+      if (!level.ring && veh.move === 'L' && group === veh.approach && !veh.crossed) {
         if (veh.committed) veh.decision = 'go';
         else if (-veh.x < CAR.yieldZone) {
           const ok = gapOK(world, veh);
@@ -349,8 +433,8 @@ export function step(world: World, dt: number = DT): void {
       if (yieldStop) veh.waited += dt;
       const K = KIND[veh.kind];
       let v0e: number = K.v0;
-      if (veh.move !== 'T') {
-        const vT = veh.move === 'L' ? CAR.vLeft : CAR.vRight;
+      if (veh.move !== 'T' || level.ring) {
+        const vT = level.ring ? CAR.vRing : veh.move === 'L' ? CAR.vLeft : CAR.vRight;
         const len = pathOf(world, veh).length;
         if (veh.x < 0) v0e = Math.min(K.v0, Math.sqrt(vT * vT + 2 * CAR.b * -veh.x));
         else if (veh.x - veh.len < len) v0e = vT;
@@ -369,9 +453,13 @@ export function step(world: World, dt: number = DT): void {
         }
       }
       let a_i = K.a * (1 - Math.pow(veh.v / v0e, 4));
-      if (veh.move !== 'T') a_i = Math.max(a_i, -6);
+      if (veh.move !== 'T' || level.ring) a_i = Math.max(a_i, -6);
       const lead = i > 0 ? lane[i - 1] : undefined;
       if (lead) a_i = Math.min(a_i, idm(veh.v, veh.v - lead.v, lead.x - lead.len - veh.x, K.a, K.v0));
+      if (level.ring && veh.x > -3) {
+        const sl = spaceLeader(world, veh);
+        if (sl) a_i = Math.min(a_i, idm(veh.v, veh.v - sl.u.v, sl.gap, K.a, K.v0));
+      }
       if (!veh.crossed && (veh.decision === 'stop' || yieldStop || pedStop)) a_i = Math.min(a_i, idm(veh.v, veh.v, -veh.x, K.a, K.v0));
       else if (pedStop && veh.crossed) a_i = Math.min(a_i, idm(veh.v, veh.v, pedGap, K.a, K.v0));
       // Parada de autobús: se detiene en su sitio, espera el ascenso y descenso, y sigue.
@@ -420,6 +508,7 @@ export function step(world: World, dt: number = DT): void {
     }
     for (let i = lane.length - 1; i >= 0; i--) {
       if (lane[i].x - lane[i].len > pathOf(world, lane[i]).length + exit) {
+        world.exits.push({ t: world.time, leg: pathOf(world, lane[i]).exit, kind: lane[i].kind });
         lane.splice(i, 1);
         stats.exited++;
       }
@@ -428,7 +517,7 @@ export function step(world: World, dt: number = DT): void {
 
   // 3c. Conflictos entre movimientos que se cruzan: dos vehículos en movimiento dentro de la zona
   // de conflicto de sus trayectorias. Uno que espera detenido su hueco no cuenta.
-  const inside = inBox(world).filter((v) => v.v > 0.5);
+  const inside = level.ring ? [] : inBox(world).filter((v) => v.v > 0.5);
   const now = new Set<string>();
   for (let i = 0; i < inside.length; i++) {
     for (let j = i + 1; j < inside.length; j++) {
@@ -464,7 +553,7 @@ export function step(world: World, dt: number = DT): void {
         lane: id,
         move: next.move,
         committed: false,
-        tcrit0: next.move === 'L' ? CAR.gapMin + CAR.gapRange * nextRandom(world.gapRng) : 0,
+        tcrit0: next.move === 'L' || level.ring ? CAR.gapMin + CAR.gapRange * nextRandom(world.gapRng) : 0,
         waited: 0,
         x: -L,
         px: -L,
@@ -574,6 +663,8 @@ export function getMetrics(world: World): Metrics {
     los: losFromDelay(meanDelay),
     throughputPerHour: world.time > 0 ? (stats.crossed / world.time) * 3600 : 0,
     pedDelay,
+    delaySum: sum,
+    delayN: n,
     busDelay,
     ambDelay,
     score,

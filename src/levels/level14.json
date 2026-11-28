@@ -1,0 +1,199 @@
+{
+  "id": 14,
+  "i18n": "level14",
+  "concept": "roundabout",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 24,
+    "exit": 80,
+    "laneWidth": 3.5
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 400,
+    "E": 400,
+    "S": 400,
+    "W": 400
+  },
+  "defaults": {
+    "cycle": 90,
+    "form": 0,
+    "leftNS": 1,
+    "leftEW": 1,
+    "leftGreen": 10,
+    "allRed": 2.5
+  },
+  "controls": {
+    "hobbie": [
+      "form"
+    ],
+    "entusiasta": [
+      "form",
+      "cycle",
+      "split"
+    ],
+    "profesional": [
+      "form",
+      "cycle",
+      "split",
+      "leftGreen",
+      "yellow",
+      "allRed"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      20.3,
+      23.3,
+      26.8
+    ],
+    "entusiasta": [
+      26.4,
+      27.4,
+      28.6
+    ],
+    "profesional": [
+      19.8,
+      22.6,
+      28.3
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level14.explain.good"
+    },
+    {
+      "when": "form==1",
+      "key": "level14.explain.ring"
+    },
+    {
+      "key": "level14.explain.signal"
+    }
+  ],
+  "turns": {
+    "N": {
+      "L": 0.15,
+      "T": 0.65,
+      "R": 0.2
+    },
+    "E": {
+      "L": 0.15,
+      "T": 0.65,
+      "R": 0.2
+    },
+    "S": {
+      "L": 0.15,
+      "T": 0.65,
+      "R": 0.2
+    },
+    "W": {
+      "L": 0.15,
+      "T": 0.65,
+      "R": 0.2
+    }
+  },
+  "alt": {
+    "ring": {
+      "r": 14,
+      "w": 5,
+      "island": 11
+    },
+    "geometry": {
+      "approach": 150,
+      "box": 44,
+      "exit": 80,
+      "laneWidth": 3.5
+    },
+    "layout": {
+      "N": [
+        "LTR"
+      ],
+      "E": [
+        "LTR"
+      ],
+      "S": [
+        "LTR"
+      ],
+      "W": [
+        "LTR"
+      ]
+    },
+    "leftTurns": false
+  },
+  "budget": 80,
+  "costs": {
+    "form": {
+      "0": 20,
+      "1": 70
+    }
+  },
+  "layout": {
+    "N": [
+      "L",
+      "T",
+      "TR"
+    ],
+    "E": [
+      "L",
+      "T",
+      "TR"
+    ],
+    "S": [
+      "L",
+      "T",
+      "TR"
+    ],
+    "W": [
+      "L",
+      "T",
+      "TR"
+    ]
+  },
+  "leftTurns": true,
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "form": 1
+      },
+      "delay": 17.98438356575365
+    },
+    "entusiasta": {
+      "settings": {
+        "form": 1,
+        "cycle": 90,
+        "split": 50
+      },
+      "delay": 25.530345052451885
+    },
+    "profesional": {
+      "settings": {
+        "form": 0,
+        "cycle": 50,
+        "split": 50,
+        "leftGreen": 6,
+        "yellow": 3.5,
+        "allRed": 0
+      },
+      "delay": 18.85244055875861
+    }
+  }
+}

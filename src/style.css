@@ -142,3 +142,8 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 
 
 .chapter { display: grid; gap: 8px; margin-top: 10px; }
 .chapter h3 { font-size: 1.15rem; }
+
+.maps { display: grid; gap: 6px; }
+.maps canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 12px; }
+.maps.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.maps.n3 + .legend, .maps.n2 + .legend { position: static; margin-top: 8px; }

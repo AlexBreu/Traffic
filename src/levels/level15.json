@@ -1,0 +1,117 @@
+{
+  "id": 15,
+  "i18n": "level15",
+  "concept": "green_wave",
+  "intersection": "cross4",
+  "duration": 900,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "geometry": {
+    "approach": 150,
+    "box": 12,
+    "exit": 80
+  },
+  "phases": [
+    [
+      "N",
+      "S"
+    ],
+    [
+      "E",
+      "W"
+    ]
+  ],
+  "demand": {
+    "N": 250,
+    "S": 250,
+    "E": 700,
+    "W": 700
+  },
+  "defaults": {
+    "cycle": 60,
+    "split": 50,
+    "offset2": 0,
+    "offset3": 0
+  },
+  "controls": {
+    "hobbie": [
+      "offset2",
+      "offset3"
+    ],
+    "entusiasta": [
+      "cycle",
+      "offset2",
+      "offset3"
+    ],
+    "profesional": [
+      "cycle",
+      "split",
+      "offset2",
+      "offset3"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      18.5,
+      20.9,
+      23.8
+    ],
+    "entusiasta": [
+      21.3,
+      23.7,
+      26.6
+    ],
+    "profesional": [
+      14.9,
+      17,
+      21.3
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level15.explain.good"
+    },
+    {
+      "when": "offset2==0 and offset3==0",
+      "key": "level15.explain.none"
+    },
+    {
+      "key": "level15.explain.partial"
+    }
+  ],
+  "network": {
+    "count": 3
+  },
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "offset2": 30,
+        "offset3": 0
+      },
+      "delay": 16.602881907827275
+    },
+    "entusiasta": {
+      "settings": {
+        "cycle": 60,
+        "offset2": 30,
+        "offset3": 0
+      },
+      "delay": 19.3572401765001
+    },
+    "profesional": {
+      "settings": {
+        "cycle": 50,
+        "split": 30,
+        "offset2": 80,
+        "offset3": 50
+      },
+      "delay": 14.204270780401965
+    }
+  }
+}

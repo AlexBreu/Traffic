@@ -1,4 +1,5 @@
-import { createWorld, getMetrics, runFor, losFromDelay } from './world';
+import { losFromDelay } from './world';
+import { createSimulation, runSimulation } from './network';
 import { overBudget } from './cost';
 import type { Difficulty, LevelJson, Metrics, Settings } from './types';
 
@@ -37,9 +38,9 @@ export function evaluate(
 ): Evaluation {
   const byScenario = SCENARIOS[difficulty].map((scale) => {
     const runs = seeds.map((seed) => {
-      const w = createWorld(level, seed, { ...settings, demandScale: scale });
-      runFor(w, level.duration);
-      return getMetrics(w);
+      const sim = createSimulation(level, seed, { ...settings, demandScale: scale });
+      runSimulation(sim, level.duration);
+      return sim.metrics();
     });
     const meanDelay = runs.reduce((a, m) => a + m.score, 0) / runs.length;
     return {

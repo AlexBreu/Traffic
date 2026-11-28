@@ -18,6 +18,8 @@ const SOLUTION: Record<number, Partial<Settings>> = {
   11: { tsp: 1 },
   12: { preempt: 1 },
   13: { split2: 20 },
+  14: { form: 1 },
+  15: { offset2: 30, offset3: 0 },
 };
 
 const stars = (id: number, s: Partial<Settings>) => {

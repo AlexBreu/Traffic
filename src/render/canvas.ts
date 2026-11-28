@@ -160,7 +160,7 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
     // Calzadas: cada rama de su semianchura (carriles × ancho), más la caja del cruce.
     g.fillStyle = '#3d4350';
     for (const leg of geo.legs) legRect(g, leg, 0, VIEW + 5, -kOf(leg) * W, kOf(leg) * W);
-    g.fillRect(sx(-halfV), sy(-halfH), m(2 * halfV), m(2 * halfH));
+    if (!level.ring) g.fillRect(sx(-halfV), sy(-halfH), m(2 * halfV), m(2 * halfH));
     for (const leg of geo.legs) {
       // Doble línea amarilla en el eje y rayas de carril.
       g.fillStyle = '#f2c230';
@@ -184,8 +184,27 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
         const along = H + 9;
         const lat = (i + 0.5) * W;
         // Sin vueltas en el nivel, el carril compartido solo muestra la flecha de frente.
-        arrowGlyph(g, sx(-d[0] * along + r[0] * lat), sy(-d[1] * along + r[1] * lat), Math.atan2(d[1], d[0]), level.turns ? geo.laneMoves[id] : 'T');
+        if (!level.ring) arrowGlyph(g, sx(-d[0] * along + r[0] * lat), sy(-d[1] * along + r[1] * lat), Math.atan2(d[1], d[0]), level.turns ? geo.laneMoves[id] : 'T');
       });
+    }
+    if (level.ring) {
+      // Anillo de circulación e isla central con césped, árboles y un borde blanco.
+      const { r, w, island } = level.ring;
+      g.fillStyle = '#3d4350';
+      g.beginPath(); g.arc(c(), c(), m(r + w / 2), 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.8)';
+      g.lineWidth = Math.max(1, m(0.3));
+      g.beginPath(); g.arc(c(), c(), m(r + w / 2 - 0.3), 0, 7); g.stroke();
+      g.fillStyle = '#e9e2d2';
+      g.beginPath(); g.arc(c(), c(), m(island + 1), 0, 7); g.fill();
+      g.fillStyle = '#7cc47f';
+      g.beginPath(); g.arc(c(), c(), m(island), 0, 7); g.fill();
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * 6.283;
+        const rr = m(island * 0.55);
+        g.fillStyle = i % 2 ? '#3b9b55' : '#53ad5f';
+        g.beginPath(); g.arc(c() + Math.cos(a) * rr, c() + Math.sin(a) * rr, m(2.6), 0, 7); g.fill();
+      }
     }
     return off;
   }
@@ -359,7 +378,7 @@ export function createRenderer(canvas: HTMLCanvasElement, level: LevelJson): Ren
     for (const id of geo.laneIds) for (const v of world.lanes[id]) drawVehicle(world, v, alpha);
     if (level.peds) drawPeds(world);
     const active = new Set(phasesOf(level, world.settings).flatMap((p) => p.groups));
-    for (const group of groupsOf(level)) {
+    if (!level.ring) for (const group of groupsOf(level)) {
       // Una flecha izquierda solo se dibuja si ese eje la tiene protegida.
       if (group.length === 2 && !active.has(group)) continue;
       drawHead(group[0] as Leg, group, world.intersection.signals[group]);

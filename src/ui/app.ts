@@ -1,10 +1,10 @@
 import { fmtNumber, getLocale, hasText, initLocale, LOCALES, setLocale, t, type Locale } from '../i18n';
 import { CHAPTERS, CONTROLS, LEVELS, LEVEL_CHAPTER, positionOf } from '../levels';
 const chapterOf = (id: number) => LEVEL_CHAPTER[id];
-import { createRenderer } from '../render/canvas';
+import { createRenderer, type Renderer } from '../render/canvas';
 import {
-  createWorld, DEFAULT_SETTINGS, DETECTOR_ZONE, evaluate, planCost, getMetrics, phasesOf, starsFor, step, zoneOccupied, DT,
-  type Difficulty, type LevelJson, type Settings, type World,
+  createSimulation, DEFAULT_SETTINGS, DETECTOR_ZONE, effectiveLevel, evaluate, planCost, phasesOf, starsFor, zoneOccupied, DT,
+  type Difficulty, type LevelJson, type Settings, type Simulation, type World,
 } from '../sim';
 import { drawChart } from './chart';
 import { pickExplain } from './explain';
@@ -157,10 +157,16 @@ export function mountApp(root: HTMLElement): void {
     const thr = level.stars[difficulty] ?? level.stars.hobbie!;
     const controlIds = level.controls[difficulty] ?? level.controls.hobbie ?? [];
     const plan: Settings = { ...DEFAULT_SETTINGS, ...level.defaults };
+    // Utilidad para probar: ?set=form:1,cycle:60 fija valores del plan.
+    for (const kv of (params.get('set') ?? '').split(',').filter(Boolean)) {
+      const [k, v] = kv.split(':');
+      if (k in plan && Number.isFinite(Number(v))) (plan as unknown as Record<string, number>)[k] = Number(v);
+    }
     let speed = 1;
     let playing = false;
     let finished = false;
-    let world: World = createWorld(level, level.seeds[0], plan);
+    let sim: Simulation = createSimulation(level, level.seeds[0], plan);
+    let world: World = sim.worlds[0];
     let history: [number, number][] = [[0, 0]];
     let acc = 0;
     let last = 0;
@@ -218,7 +224,7 @@ export function mountApp(root: HTMLElement): void {
     <main class="layout">
       <div class="leftCol">
         <section class="mapcard">
-          <canvas id="map" role="img" aria-label="${t('map.alt')}"></canvas>
+          <div class="maps n${level.network?.count ?? 1}">${Array.from({ length: level.network?.count ?? 1 }, (_, i) => `<canvas id="map${i}" role="img" aria-label="${t('map.alt')}"></canvas>`).join('')}</div>
           <div class="legend" id="signals"></div>
         </section>
         ${learnHtml()}
@@ -303,12 +309,16 @@ export function mountApp(root: HTMLElement): void {
     );
 
     const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
-    const renderer = createRenderer($<HTMLCanvasElement>('map'), level);
+    let shown: LevelJson = effectiveLevel(level, plan);
+    const buildRenderers = (): Renderer[] => sim.worlds.map((w, i) => createRenderer($<HTMLCanvasElement>('map' + i), w.level));
+    let renderers: Renderer[] = buildRenderers();
+    const drawAll = (alpha: number) => sim.worlds.forEach((w, i) => renderers[i].draw(w, alpha));
+    const resizeAll = () => renderers.forEach((r) => r.resize());
     const chart = $<HTMLCanvasElement>('chart');
     const phaseName = (i: number) => t(phasesOf(level, plan)[i].name);
 
     function updateUi(): void {
-      const m = getMetrics(world);
+      const m = sim.metrics();
       for (const id of controlIds) {
         const out = root.querySelector<HTMLOutputElement>('#o_' + id);
         if (out) out.textContent = unitText(id, plan[id as keyof Settings] as number);
@@ -333,11 +343,12 @@ export function mountApp(root: HTMLElement): void {
       $('kRisk').textContent = String(m.conflicts);
       $('riskBox').classList.toggle('bad', m.conflicts > 0);
       $<HTMLButtonElement>('play').textContent =
-        finished ? t('btn.play') : playing ? t('btn.pause') : world.ticks > 0 ? t('btn.resume') : t('btn.play');
+        finished ? t('btn.play') : playing ? t('btn.pause') : sim.ticks > 0 ? t('btn.resume') : t('btn.play');
       $('status').textContent = finished ? t('status.done') : playing ? t('status.running') : t('status.paused');
       const sig = world.intersection.signals;
       const pedChip = level.peds ? (() => { const open = level.phases.length > 0 && Object.values(world.pedWindow).some((w) => w.open); return `<span class="chip ${open ? 'green' : 'red'}"><i></i>${t(open ? 'ped.walk' : 'ped.wait')}</span>`; })() : '';
-      $('signals').innerHTML = pedChip + phasesOf(level, plan)
+      const nodeChips = level.network ? sim.worlds.map((w, i) => { const sg = w.intersection.signals.E; return `<span class="chip ${sg}"><i></i>${t('node.n', { n: i + 1 })}: ${t('phase.ew')} ${t('signal.' + sg)}</span>`; }).join('') : '';
+      $('signals').innerHTML = level.network ? nodeChips : world.level.ring ? `<span class="chip green"><i></i>${t('ring.chip')}</span>` : pedChip + phasesOf(world.level, plan)
         .map((p, i) => {
           const sg = sig[p.groups[0]];
           return `<span class="chip ${sg}"><i></i>${phaseName(i)}: ${t('signal.' + sg)}</span>`;
@@ -403,21 +414,21 @@ export function mountApp(root: HTMLElement): void {
     }
 
     const scoreNow = () => {
-      const m = getMetrics(world);
+      const m = sim.metrics();
       return level.peds || level.scoring ? m.score : m.meanDelay;
     };
 
     function stepOnce(): void {
-      step(world);
-      if (world.ticks % 50 === 0) history.push([world.time, scoreNow()]);
-      if (world.time >= level.duration) finish();
+      sim.step();
+      if (sim.ticks % 50 === 0) history.push([sim.time, scoreNow()]);
+      if (sim.time >= level.duration) finish();
     }
 
     function finish(): void {
       if (finished) return;
       finished = true;
       playing = false;
-      history.push([world.time, scoreNow()]);
+      history.push([sim.time, scoreNow()]);
       const ev = evaluate(level, plan, level.seeds, difficulty);
       const stars = starsFor(thr, ev.meanDelay, ev.conflicts, ev.overBudget);
       const best = saveBest(level.id, difficulty, { stars, delay: ev.meanDelay });
@@ -450,13 +461,20 @@ export function mountApp(root: HTMLElement): void {
 
     function reset(): void {
       lastRisk = 0;
-      world = createWorld(level, level.seeds[0], plan);
+      sim = createSimulation(level, level.seeds[0], plan);
+      world = sim.worlds[0];
+      // Si el control cambia la forma del cruce (semáforo o glorieta), el dibujo se rehace.
+      if (world.level !== shown) {
+        shown = world.level;
+        renderers = buildRenderers();
+        resizeAll();
+      }
       history = [[0, 0]];
       playing = false;
       finished = false;
       acc = 0;
       $('result').hidden = true;
-      renderer.draw(world, 0);
+      drawAll(0);
       updateUi();
     }
 
@@ -474,7 +492,7 @@ export function mountApp(root: HTMLElement): void {
         }
         updateUi();
       }
-      renderer.draw(world, playing ? Math.min(acc / DT, 1) : 1);
+      drawAll(playing ? Math.min(acc / DT, 1) : 1);
       raf = requestAnimationFrame(frame);
     }
 
@@ -517,7 +535,7 @@ export function mountApp(root: HTMLElement): void {
       }),
     );
     const onResize = () => {
-      renderer.resize();
+      resizeAll();
       updateUi();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -526,7 +544,7 @@ export function mountApp(root: HTMLElement): void {
     window.addEventListener('resize', onResize);
     document.addEventListener('keydown', onKey);
 
-    renderer.resize();
+    resizeAll();
     updateUi();
     raf = requestAnimationFrame(frame);
 
@@ -534,7 +552,7 @@ export function mountApp(root: HTMLElement): void {
     const skip = Number(params.get('t')) || 0;
     for (let i = 0; i < skip / DT && !finished; i++) stepOnce();
     if (skip) {
-      renderer.draw(world, 1);
+      drawAll(1);
       updateUi();
     }
     if (params.get('auto')) {

@@ -73,3 +73,16 @@ export function zoneOccupied(world: World, groups: readonly string[], zone: numb
 }
 
 export { OPPOSITE };
+
+const altCache = new WeakMap<LevelJson, LevelJson>();
+
+/** El nivel que se simula: la base o, con `settings.form` = 1, su forma alternativa (p. ej. la glorieta). */
+export function effectiveLevel(level: LevelJson, s: Pick<Settings, 'form'> | Partial<Settings>): LevelJson {
+  if (!level.alt || s.form !== 1) return level;
+  let eff = altCache.get(level);
+  if (!eff) {
+    eff = { ...level, ...level.alt, alt: undefined };
+    altCache.set(level, eff);
+  }
+  return eff;
+}

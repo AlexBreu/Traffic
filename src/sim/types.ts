@@ -57,6 +57,12 @@ export interface LevelJson {
   busStop?: { x: number; dwell: number };
   /** Cómo se calcula el puntaje: demora de vehículos (por defecto), por persona, o combinada con la ambulancia. */
   scoring?: 'veh' | 'persons' | 'amb';
+  /** Glorieta: radio del carril de circulación (m), ancho del carril (m) y radio de la isla central (m). Sin semáforos. */
+  ring?: { r: number; w: number; island: number };
+  /** Forma alternativa del cruce (p. ej. glorieta en lugar de semáforo): se aplica cuando `settings.form` = 1. */
+  alt?: Partial<LevelJson>;
+  /** Corredor: número de cruces iguales en fila (de oeste a este) conectados por las ramas O y E. */
+  network?: { count: number };
   /** Presupuesto del nivel (miles de pesos ficticios) y costo de cada opción: costs[control][valor]. */
   budget?: number;
   costs?: Record<string, Record<string, number>>;
@@ -84,6 +90,13 @@ export interface Settings {
   leftEW: number;
   /** Verde de cada flecha izquierda (s). */
   leftGreen: number;
+  /** Desfase del reloj de cada cruce de un corredor (s): el primero es 0. */
+  offset2: number;
+  offset3: number;
+  /** Desfase propio de este cruce (lo fija la red a partir de offset2 y offset3; el jugador no lo ve). */
+  nodeOffset: number;
+  /** Forma del cruce cuando el nivel tiene `alt`: 0 la base (semáforo), 1 la alternativa (glorieta). */
+  form: number;
   /** Carril exclusivo de autobús (0 compartido, 1 exclusivo) en los carriles marcados con B. */
   busLane: number;
   /** Prioridad al transporte público: 0 apagada, 1 prende; máximo de extensión y de recorte del verde por ciclo (s). */
@@ -120,6 +133,10 @@ export const DEFAULT_SETTINGS: Settings = {
   leftNS: 0,
   leftEW: 0,
   leftGreen: 8,
+  offset2: 0,
+  offset3: 0,
+  nodeOffset: 0,
+  form: 0,
   busLane: 0,
   tsp: 0,
   tspExt: 10,
@@ -214,6 +231,10 @@ export interface World {
   lanes: Record<string, Vehicle[]>;
   /** Pares de vehículos en conflicto activos (para contar eventos nuevos). */
   pairs: Set<string>;
+  /** Ramas alimentadas por otro cruce (corredor): no generan llegadas propias. */
+  fed: Record<Approach, boolean>;
+  /** Vehículos que salieron del cruce (para pasarlos al siguiente en un corredor). */
+  exits: { t: number; leg: Approach; kind: VehicleKind }[];
   /** Peatones: RNG propio, espera y cruce por rama, y ventana de «caminar» que fija el controlador. */
   pedRng: { s: number };
   nextPed: Record<Approach, number>;
@@ -237,6 +258,9 @@ export interface Metrics {
   throughputPerHour: number;
   /** Demora media de los peatones (s) y puntaje del nivel (demora por persona si hay peatones; si no, la de los vehículos). */
   pedDelay: number;
+  /** Suma y cuenta de las demoras (para combinar los cruces de un corredor). */
+  delaySum: number;
+  delayN: number;
   /** Demora media de autobuses y de ambulancias (0 si no hay). */
   busDelay: number;
   ambDelay: number;

@@ -32,6 +32,10 @@ const GOLDEN: [number, string, Partial<Settings>, number, number][] = [
   [12, 'sol', {"preempt": 1}, 39.714283645935, 0],
   [13, 'def', {}, 36.52722759482052, 0],
   [13, 'sol', {"split2": 20}, 16.187537876174435, 0],
+  [14, 'def', {}, 29.763049960160295, 0],
+  [14, 'sol', {"form": 1}, 17.98438356575365, 0],
+  [15, 'def', {}, 26.260497643888193, 0],
+  [15, 'sol', {"offset2": 30, "offset3": 0}, 16.602881907827275, 0],
 ];
 
 describe('valores dorados de los niveles', () => {

@@ -115,7 +115,9 @@ function buildGeometry(level: LevelJson): Geometry {
         const kEx = layoutOf(level, ex).length;
         const j = move === 'L' ? 0 : move === 'R' ? kEx - 1 : Math.min(i, kEx - 1);
         const id = laneId(leg, i);
-        paths[id + move] = makePath(leg, id, move, ex, (i + 0.5) * W, (j + 0.5) * W, half);
+        paths[id + move] = level.ring
+          ? makeRingPath(leg, id, move, ex, (i + 0.5) * W, (j + 0.5) * W, half, level.ring.r)
+          : makePath(leg, id, move, ex, (i + 0.5) * W, (j + 0.5) * W, half);
         void k;
       }
     });
@@ -157,6 +159,39 @@ function makePath(leg: Leg, lane: string, move: Move, ex: Leg, oIn: number, oOut
     if (i > 0) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   }
   return { key: lane + move, leg, lane, move, exit: ex, length: cum[N], p0, p2, d, h, pts, cum };
+}
+
+/**
+ * Trayectoria por una glorieta: recta hasta el anillo, arco en sentido contrario a las manecillas del
+ * reloj (se conduce por la derecha) hasta la salida deseada, y recta hasta el borde de la caja.
+ */
+function makeRingPath(leg: Leg, lane: string, move: Move, ex: Leg, oIn: number, oOut: number, half: number, R: number): Path {
+  const d = DIR[leg];
+  const r = rightOf(d);
+  const h: [number, number] = [-DIR[ex][0], -DIR[ex][1]];
+  const rh = rightOf(h);
+  const p0: [number, number] = [-d[0] * half + r[0] * oIn, -d[1] * half + r[1] * oIn];
+  const p2: [number, number] = [h[0] * half + rh[0] * oOut, h[1] * half + rh[1] * oOut];
+  const a = -Math.sqrt(R * R - oIn * oIn);
+  const E: [number, number] = [r[0] * oIn + d[0] * a, r[1] * oIn + d[1] * a];
+  const t = Math.sqrt(R * R - oOut * oOut);
+  const X: [number, number] = [rh[0] * oOut + h[0] * t, rh[1] * oOut + h[1] * t];
+  const thE = Math.atan2(E[1], E[0]);
+  const thX = Math.atan2(X[1], X[0]);
+  // En coordenadas de pantalla (y hacia abajo) el sentido antihorario visual es el de ángulo decreciente.
+  let sweep = thE - thX;
+  while (sweep <= 0.05) sweep += 2 * Math.PI;
+  while (sweep > 2 * Math.PI) sweep -= 2 * Math.PI;
+  const pts: [number, number][] = [p0, E];
+  const N = Math.max(8, Math.ceil(sweep * 12));
+  for (let i = 1; i < N; i++) {
+    const th = thE - (sweep * i) / N;
+    pts.push([R * Math.cos(th), R * Math.sin(th)]);
+  }
+  pts.push(X, p2);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { key: lane + move, leg, lane, move, exit: ex, length: cum[cum.length - 1], p0, p2, d, h, pts, cum };
 }
 
 /** Posición y rumbo (radianes) a la distancia s de la línea de alto, sobre toda la trayectoria. */
