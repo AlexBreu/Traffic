@@ -17,6 +17,13 @@ function run(input: Input, seed = 1, seconds = 2 * HOUR) {
 }
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
+/** Línea regulada: retención con holgura (1,2 × intervalo nominal de esa flota) en una de cada tres paradas. */
+const regulated = (input: Input): Input => ({
+  ...input,
+  hold: { headway: (1.2 * nominalCycle(input)) / input.buses },
+  stops: input.stops.map((s, i) => ({ ...s, control: i % 3 === 0 })),
+});
+
 describe('línea: base', () => {
   it('(5) misma semilla = mismos resultados; otra semilla = otros', () => {
     expect(lineMetrics(run(BASE, 7))).toEqual(lineMetrics(run(BASE, 7)));
@@ -144,13 +151,6 @@ describe('línea: amontonamiento y controles', () => {
     expect(mean(ctl.map((m) => m.heldPassengerSeconds))).toBeGreaterThan(0);
   });
 
-  // Línea regulada: retención con holgura (1,2 × intervalo nominal de esa flota) en una de cada tres paradas.
-  const regulated = (input: Input): Input => ({
-    ...input,
-    hold: { headway: (1.2 * nominalCycle(input)) / input.buses },
-    stops: input.stops.map((s, i) => ({ ...s, control: i % 3 === 0 })),
-  });
-
   it('retención sin holgura no basta a la larga; con holgura estabiliza y hace más lento el viaje', () => {
     // Hallazgo anotado en SPEC: con umbral = intervalo nominal (sin holgura) el CV vuelve a crecer en la tercera hora
     // en varias semillas; con 1,2 × el intervalo queda regular, a cambio de una vuelta más larga.
@@ -199,10 +199,12 @@ describe('línea: amontonamiento y controles', () => {
 
 describe('línea: autobús descompuesto', () => {
   // Avería a los 30 min entre dos paradas (x = 3250 m). Los tiempos son parámetros de prueba, no datos de ninguna ciudad.
+  // Sobre la línea REGULADA: sin regular, la línea ya está amontonada (cinco unidades detenidas detrás de otra aun sin
+  // avería) y las comprobaciones de unidades atascadas no probarían nada.
   const inc = { t0: 1800, x: 3250 };
   const seeds = [1, 2, 3];
   const avg = (incident: Input['incident'] | undefined) => {
-    const ms = seeds.map((s) => lineMetrics(run({ ...BASE, incident }, s)));
+    const ms = seeds.map((s) => lineMetrics(run({ ...regulated(BASE), incident }, s)));
     return {
       wait: mean(ms.map((m) => m.meanWait)),
       p95: mean(ms.map((m) => m.p95Wait)),
@@ -222,6 +224,7 @@ describe('línea: autobús descompuesto', () => {
     expect(none.p95).toBeGreaterThan(base.p95);
     expect(none.broken).toBe(1);
     expect(base.broken).toBe(0);
+    expect(base.blocked).toBe(0);
     // Circuito sin adelantamiento: las otras cinco terminan detrás de la descompuesta.
     expect(none.blocked).toBe(5);
     expect(none.stranded).toBeGreaterThan(0);
@@ -236,6 +239,7 @@ describe('línea: autobús descompuesto', () => {
     expect(t15.wait).toBeLessThan(t30.wait);
     expect(t30.wait).toBeLessThan(none.wait);
     expect(t5.wait).toBeGreaterThan(base.wait);
+    expect(t5.blocked).toBeLessThan(t30.blocked);
     // Los pasajeros de la unidad retirada siguen su viaje en la siguiente que pasa.
     expect(t5.stranded).toBe(0);
   });
@@ -259,5 +263,8 @@ describe('línea: autobús descompuesto', () => {
     expect(turn.turns).toBeGreaterThan(0);
     expect(turn.wait).toBeLessThan(none.wait);
     expect(turn.blocked).toBeLessThan(none.blocked);
+    // No despeja ni rescata: la unidad sigue en el carril y sus pasajeros siguen varados.
+    expect(turn.broken).toBe(1);
+    expect(turn.stranded).toBe(none.stranded);
   });
 });
