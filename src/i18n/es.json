@@ -660,7 +660,7 @@
   "line.report.cycle": "Vuelta en régimen regular ≈ {c} s con {n} unidades: intervalo programado H = {h} s; con intervalos parejos la espera sería H/2 = {half} s.",
   "line.report.formula": "Día normal: intervalo medio observado {hobs} s y CV {cv}; (H/2)·(1 + CV²) = {f} s; espera media medida {wait} s.",
   "line.report.formulaHold": "Con retención las puertas siguen abiertas mientras el autobús espera, así que la espera medida queda por debajo de la fórmula: en este modelo la fórmula solo está comprobada sin retención.",
-  "line.report.formulaFree": "Sin retención, la fórmula y la medición coinciden dentro de un 10 % en las pruebas del motor (la medición incluye a quienes siguen esperando al terminar).",
+  "line.report.formulaFree": "Sin retención y con capacidad de sobra, la fórmula y la medición coinciden dentro de un 10 % en las pruebas del motor. Aquí la línea amontonada además deja gente abajo por falta de cupo, así que la espera medida (que incluye a quienes siguen esperando) puede quedar por encima de la fórmula.",
   "line.report.vsBest": "Mejor plan hallado (recorriendo todas las combinaciones de la rejilla de controles): {best} s ({plan}). Tu plan: {yours} s ({pct} % más).",
   "line.report.use": "Resume el plan, los supuestos y los resultados por escenario en una página imprimible. Sirve para discutir un criterio de operación (flota, holgura, respuesta a un incidente), no como estudio: la línea es genérica y sus parámetros no están calibrados. Para guardarlo como PDF usa Imprimir → Guardar como PDF.",
   "level17.name": "Intervalo y espera",

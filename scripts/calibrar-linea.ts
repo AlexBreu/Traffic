@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { evaluateLine, linePlanOf, SCENARIOS, type Difficulty, type LineEvaluation, type LineLevelJson, type LinePlan } from '../src/sim';
 import { CONTROLS, LINE_LEVELS } from '../src/levels';
 
-/** Umbrales (3★, 2★, 1★) como múltiplos del mejor plan hallado. Fijados antes de calibrar. Un nivel puede traer los suyos (`starMult`). */
+/** Umbrales (3★, 2★, 1★) como múltiplos del mejor plan hallado. Se eligieron tras los barridos exploratorios (ver SPEC): no cambian qué plan gana. Un nivel puede traer los suyos (`starMult`). */
 export const LINE_MULT: Record<Difficulty, number[]> = {
   hobbie: [1.04, 1.15, 1.3],
   entusiasta: [1.04, 1.12, 1.25],
