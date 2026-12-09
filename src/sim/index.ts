@@ -15,3 +15,5 @@ export type { Simulation } from './network';
 export { injectArrival } from './world';
 export { createLine, stepLine, runLine, lineMetrics, lineConfig, nominalCycle, LINE_DT, LINE_DEFAULTS } from './line';
 export type { Line, LineBus, LineConfig, LineStop, LineIncident, LineMetrics } from './line';
+export { createLineSim, evaluateLine, lineInputOf, linePlanOf, linePlanCost, lineBudget, lineScore, DEFAULT_LINE_PLAN } from './lineLevel';
+export type { LineLevelJson, LinePlan, LineSim, LineLevelMetrics, LineEvaluation, LineScenario } from './lineLevel';
