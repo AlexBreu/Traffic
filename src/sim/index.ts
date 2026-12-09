@@ -13,3 +13,5 @@ export { planCost, overBudget } from './cost';
 export { createSimulation, runSimulation } from './network';
 export type { Simulation } from './network';
 export { injectArrival } from './world';
+export { createLine, stepLine, runLine, lineMetrics, lineConfig, nominalCycle, LINE_DT, LINE_DEFAULTS } from './line';
+export type { Line, LineBus, LineConfig, LineStop, LineIncident, LineMetrics } from './line';
