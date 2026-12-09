@@ -1,0 +1,140 @@
+{
+  "id": 19,
+  "i18n": "level19",
+  "concept": "breakdown",
+  "duration": 7200,
+  "kind": "line",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "line": {
+    "length": 6000,
+    "stops": 12,
+    "demand": 1.5,
+    "alight": 0.25
+  },
+  "scoring": "incident",
+  "incident": {
+    "t0": 1800,
+    "x": 1750,
+    "towClear": {
+      "1": 1800,
+      "2": 600
+    },
+    "reliefArrive": 600,
+    "transfer": 60,
+    "turnTime": 120
+  },
+  "budget": {
+    "hobbie": 30,
+    "entusiasta": 40,
+    "profesional": 40
+  },
+  "costs": {
+    "tow": {
+      "1": 10,
+      "2": 30
+    },
+    "relief": {
+      "1": 20
+    },
+    "shortTurn": {
+      "1": 10
+    }
+  },
+  "defaults": {
+    "buses": 6,
+    "hold": 1,
+    "slack": 1.2,
+    "holdEvery": 3,
+    "tow": 0,
+    "relief": 0,
+    "shortTurn": 0
+  },
+  "controls": {
+    "hobbie": [
+      "tow",
+      "relief",
+      "shortTurn"
+    ],
+    "entusiasta": [
+      "tow",
+      "relief",
+      "shortTurn"
+    ],
+    "profesional": [
+      "tow",
+      "relief",
+      "shortTurn"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      355.1,
+      456.6,
+      541.2
+    ],
+    "entusiasta": [
+      243.3,
+      312.8,
+      370.7
+    ],
+    "profesional": [
+      252.6,
+      324.8,
+      385
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level19.explain.good"
+    },
+    {
+      "when": "over==1",
+      "key": "level19.explain.budget"
+    },
+    {
+      "when": "tow==0",
+      "key": "level19.explain.noTow"
+    },
+    {
+      "key": "level19.explain.partial"
+    }
+  ],
+  "starMult": [
+    1.05,
+    1.35,
+    1.6
+  ],
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "tow": 2,
+        "relief": 0,
+        "shortTurn": 0
+      },
+      "delay": 338.229763867079
+    },
+    "entusiasta": {
+      "settings": {
+        "tow": 1,
+        "relief": 1,
+        "shortTurn": 1
+      },
+      "delay": 231.71764531097577
+    },
+    "profesional": {
+      "settings": {
+        "tow": 1,
+        "relief": 1,
+        "shortTurn": 1
+      },
+      "delay": 240.6053678817041
+    }
+  }
+}

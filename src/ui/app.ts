@@ -1,5 +1,5 @@
 import { fmtNumber, getLocale, hasText, initLocale, LOCALES, setLocale, t, type Locale } from '../i18n';
-import { CHAPTERS, CONTROLS, LEVELS, LEVEL_CHAPTER, positionOf } from '../levels';
+import { CAMPAIGN, CHAPTERS, CONTROLS, LEVEL_CHAPTER, isLineLevel, positionOf, type AnyLevel } from '../levels';
 const chapterOf = (id: number) => LEVEL_CHAPTER[id];
 import { createRenderer, type Renderer } from '../render/canvas';
 import {
@@ -9,6 +9,7 @@ import {
 import { drawChart } from './chart';
 import { pickExplain } from './explain';
 import { learnHtml } from './learn';
+import { renderLineLevel } from './lineLevel';
 import { getBest, saveBest } from './progress';
 import { reportHtml, scenariosHtml } from './report';
 import { sound } from '../audio';
@@ -38,12 +39,12 @@ export function mountApp(root: HTMLElement): void {
     }
   };
   const startLevel = Number(params.get('nivel')) || 0;
-  let screen: Screen = LEVELS.some((l) => l.id === startLevel) ? { name: 'level', id: startLevel } : { name: 'menu' };
+  let screen: Screen = CAMPAIGN.some((l) => l.id === startLevel) ? { name: 'level', id: startLevel } : { name: 'menu' };
   let cleanup: (() => void) | null = null;
 
-  const isUnlocked = (l: LevelJson): boolean =>
-    unlockAll || LEVELS.indexOf(l) === 0 || TIERS.some((d) => (getBest(LEVELS[LEVELS.indexOf(l) - 1].id, d)?.stars ?? 0) >= 1);
-  const levelName = (l: LevelJson) => t(l.i18n + '.name').replace(/^\d+\.\s*/, '');
+  const isUnlocked = (l: AnyLevel): boolean =>
+    unlockAll || CAMPAIGN.indexOf(l) === 0 || TIERS.some((d) => (getBest(CAMPAIGN[CAMPAIGN.indexOf(l) - 1].id, d)?.stars ?? 0) >= 1);
+  const levelName = (l: AnyLevel) => t(l.i18n + '.name').replace(/^\d+\.\s*/, '');
 
   function header(back: boolean): string {
     const langs = LOCALES.length > 1
@@ -97,8 +98,19 @@ export function mountApp(root: HTMLElement): void {
     cleanup = null;
     if (screen.name === 'menu') renderMenu();
     else {
-      const level = LEVELS.find((l) => l.id === (screen as { id: number }).id)!;
-      cleanup = renderLevel(level);
+      const level = CAMPAIGN.find((l) => l.id === (screen as { id: number }).id)!;
+      // Los niveles de línea de transporte tienen su propia pantalla (otro motor, otro dibujo y otros datos).
+      cleanup = isLineLevel(level)
+        ? renderLineLevel(
+            {
+              root, params, difficulty, header, bindHeader, tierPicker, bindTiers, levelName,
+              next: (l) => CAMPAIGN[CAMPAIGN.indexOf(l) + 1],
+              open: (id) => go({ name: 'level', id }),
+              menu: () => go({ name: 'menu' }),
+            },
+            level,
+          )
+        : renderLevel(level);
     }
   }
 
@@ -109,8 +121,16 @@ export function mountApp(root: HTMLElement): void {
       (d) => `<button data-tier="${d}" aria-pressed="${d === difficulty}"><strong>${t('tier.' + d)}</strong><span>${t('tier.' + d + '.short')}</span></button>`,
     ).join('')}</div>`;
   }
+  function bindTiers(): void {
+    root.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach((b) =>
+      b.addEventListener('click', () => {
+        setDifficulty(b.dataset.tier as Difficulty);
+        render();
+      }),
+    );
+  }
   function renderMenu(): void {
-    const card = (l: LevelJson) => {
+    const card = (l: AnyLevel) => {
       const open = isUnlocked(l);
       const best = getBest(l.id, difficulty);
       const label = best ? t('menu.stars', { n: best.stars }) : t('menu.noStars');
@@ -446,7 +466,7 @@ export function mountApp(root: HTMLElement): void {
       $('resRisk').textContent = ev.conflicts > 0 ? t('result.risk', { n: ev.conflicts }) : '';
       $('resExplain').textContent = t(key);
       $('resBest').textContent = t('result.best', { n: best.stars, delay: fmtNumber(best.delay) });
-      const next = LEVELS[LEVELS.indexOf(level) + 1];
+      const next = CAMPAIGN[CAMPAIGN.indexOf(level) + 1];
       const canNext = stars >= 1 && !!next;
       $<HTMLButtonElement>('next').hidden = !canNext;
       $('result').hidden = false;
@@ -516,7 +536,7 @@ export function mountApp(root: HTMLElement): void {
       reset();
       root.querySelector<HTMLElement>('input[type=range], [data-ctl]')?.focus();
     });
-    $('next').addEventListener('click', () => go({ name: 'level', id: LEVELS[LEVELS.indexOf(level) + 1].id }));
+    $('next').addEventListener('click', () => go({ name: 'level', id: CAMPAIGN[CAMPAIGN.indexOf(level) + 1].id }));
     $('printAgain')?.addEventListener('click', () => window.print());
     $('menu').addEventListener('click', () => go({ name: 'menu' }));
     $('finish').addEventListener('click', () => {

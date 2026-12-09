@@ -1,0 +1,107 @@
+{
+  "id": 18,
+  "i18n": "level18",
+  "concept": "bunching",
+  "duration": 7200,
+  "kind": "line",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "line": {
+    "length": 6000,
+    "stops": 12,
+    "demand": 1.5,
+    "alight": 0.25
+  },
+  "scoring": "trip",
+  "defaults": {
+    "buses": 6,
+    "hold": 0,
+    "slack": 1.5,
+    "holdEvery": 3,
+    "maxDwell": 0
+  },
+  "controls": {
+    "hobbie": [
+      "hold",
+      "slack"
+    ],
+    "entusiasta": [
+      "hold",
+      "slack",
+      "maxDwell"
+    ],
+    "profesional": [
+      "hold",
+      "slack",
+      "maxDwell"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      540.7,
+      597.9,
+      675.9
+    ],
+    "entusiasta": [
+      539.2,
+      580.7,
+      648.1
+    ],
+    "profesional": [
+      546.6,
+      583.7,
+      636.8
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level18.explain.good"
+    },
+    {
+      "when": "hold==0",
+      "key": "level18.explain.off"
+    },
+    {
+      "when": "cutOff>=300",
+      "key": "level18.explain.cap"
+    },
+    {
+      "when": "slack<=1.1",
+      "key": "level18.explain.tight"
+    },
+    {
+      "key": "level18.explain.loose"
+    }
+  ],
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "hold": 1,
+        "slack": 1.1
+      },
+      "delay": 519.9415768557286
+    },
+    "entusiasta": {
+      "settings": {
+        "hold": 1,
+        "slack": 1.05,
+        "maxDwell": 45
+      },
+      "delay": 518.4651501772242
+    },
+    "profesional": {
+      "settings": {
+        "hold": 1,
+        "slack": 1.05,
+        "maxDwell": 45
+      },
+      "delay": 530.6599295020944
+    }
+  }
+}

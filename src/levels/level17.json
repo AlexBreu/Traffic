@@ -1,0 +1,93 @@
+{
+  "id": 17,
+  "i18n": "level17",
+  "concept": "headway",
+  "duration": 7200,
+  "kind": "line",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "line": {
+    "length": 6000,
+    "stops": 12,
+    "demand": 1.5,
+    "alight": 0.25
+  },
+  "scoring": "cost",
+  "unitWeight": 10,
+  "defaults": {
+    "buses": 3,
+    "hold": 1,
+    "slack": 1.2,
+    "holdEvery": 3
+  },
+  "controls": {
+    "hobbie": [
+      "buses"
+    ],
+    "entusiasta": [
+      "buses"
+    ],
+    "profesional": [
+      "buses"
+    ]
+  },
+  "stars": {
+    "hobbie": [
+      306.9,
+      339.3,
+      383.6
+    ],
+    "entusiasta": [
+      300.5,
+      323.6,
+      361.2
+    ],
+    "profesional": [
+      291.2,
+      311,
+      339.3
+    ]
+  },
+  "explain": [
+    {
+      "when": "stars==3",
+      "key": "level17.explain.good"
+    },
+    {
+      "when": "buses<=4",
+      "key": "level17.explain.few"
+    },
+    {
+      "when": "buses>=8",
+      "key": "level17.explain.many"
+    },
+    {
+      "key": "level17.explain.close"
+    }
+  ],
+  "optimum": {
+    "hobbie": {
+      "settings": {
+        "buses": 5
+      },
+      "delay": 295.06193998269134
+    },
+    "entusiasta": {
+      "settings": {
+        "buses": 5
+      },
+      "delay": 288.9564958497251
+    },
+    "profesional": {
+      "settings": {
+        "buses": 6
+      },
+      "delay": 282.7213238087035
+    }
+  }
+}

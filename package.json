@@ -12,7 +12,8 @@
     "test": "vitest run",
     "barrido": "vite-node scripts/barrido.ts --",
     "calibrar": "vite-node scripts/calibrar.ts --",
-    "umbrales": "vite-node scripts/umbrales.ts --"
+    "umbrales": "vite-node scripts/umbrales.ts --",
+    "calibrar-linea": "vite-node scripts/calibrar-linea.ts --"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

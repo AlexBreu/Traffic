@@ -153,3 +153,15 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 
 .maps canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 12px; }
 .maps.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .maps.n3 + .legend, .maps.n2 + .legend { position: static; margin-top: 8px; }
+/* Niveles de línea de transporte: diagrama apaisado y leyenda debajo. */
+.maps canvas.lineMap { aspect-ratio: 16 / 10; }
+@media (max-width: 520px) { .maps canvas.lineMap { aspect-ratio: 1 / 0.92; } }
+.legend.lineLegend { position: static; margin-top: 8px; gap: 6px; }
+.chip.blue i { background: #0b5cad; border-radius: 2px; transform: rotate(45deg); }
+.chip.dot i { background: #1b2233; width: 8px; height: 8px; border-width: 1px; }
+.chip.pause i { background: #ffd43b; }
+.price { font-weight: 400; opacity: .8; font-size: .85em; }
+.tableWrap { overflow-x: auto; }
+p.bad { color: #a4161a; font-weight: 700; }
+.resultBox > * { min-width: 0; }
+.resultBox:has(.lineReport), .resultBox:has(.tableWrap) { max-width: 780px; }

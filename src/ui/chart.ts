@@ -4,6 +4,7 @@ export function drawChart(
   points: [number, number][],
   duration: number,
   target: number,
+  xLabel: (seconds: number) => string = (s) => `${Math.round(s)} s`,
 ): void {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = canvas.clientWidth || 320;
@@ -27,7 +28,7 @@ export function drawChart(
     g.fillText(String(d), padL - 5, Y(d) + 4);
   }
   g.textAlign = 'center';
-  for (const f of [0, 0.5, 1]) g.fillText(`${Math.round(duration * f)} s`, X(duration * f), h - 4);
+  for (const f of [0, 0.5, 1]) g.fillText(xLabel(duration * f), X(duration * f), h - 4);
   g.setLineDash([5, 4]);
   g.strokeStyle = '#1b7f4b';
   g.beginPath(); g.moveTo(padL, Y(target)); g.lineTo(w - padR, Y(target)); g.stroke();
