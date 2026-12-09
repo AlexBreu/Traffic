@@ -316,6 +316,28 @@ Solo motor y pruebas (`src/sim/line.ts`, `tests/line.test.ts`); **sin UI, sin re
 - **Un relevo más tardío no siempre da más espera** (≈ 1 060 s a los 20 min frente a ≈ 1 230 s a los 5 min, en la línea regulada): como no despeja el carril, solo cambia cuándo entra la unidad extra. Lo que sí empeora al tardar es el tiempo a bordo de los varados (hay prueba).
 - **Las pruebas del incidente corren sobre la línea regulada.** La primera versión las corría sin regular y la comprobación de «cinco unidades detenidas» no probaba nada: sin avería la línea amontonada ya llegaba a cinco. Sin regular los sentidos son los mismos (sin incidente 290 a 440 s; sin respuesta ≈ 1 800 s; grúa a los 5 / 15 / 30 min ≈ 550 / 630 / 810 s), pero con el efecto mezclado con el amontonamiento.
 
+### Material educativo con fuentes (2026-12-09)
+
+- **Qué hay:** la tarjeta «Aprende» de los 15 niveles suma «En la práctica», «Y en México», «Lo que este juego simplifica» y una lista «Fuentes». El contenido sale de `docs/fuentes-niveles.json` (investigación con cada cita abierta y leída) y vive en `src/i18n/es.json` como `levelN.learn.practice|mexico|limits` y `levelN.learn.source.<n>.title|url`. La tarjeta se arma en `src/ui/learn.ts`: una sección solo aparece si existe su clave.
+- **Reglas:** solo se escriben y se muestran fuentes con `verificada = true`; las 4 URL no verificadas (HCM de pago y tres sitios que respondieron 403) no aparecen ni se usan en los textos. Donde no hay fuente mexicana (niveles 4, 6, 8 y 14) se muestra «Sin fuente verificada» en gris, no se oculta. `tests/learn.test.ts` lo comprueba contra el JSON de la investigación.
+- **Textos corregidos** (solo `levelN.learn.how`; no se tocó ningún parámetro del motor ni de `src/levels/*.json`, y los resultados dorados no se movieron):
+  - Nivel 4: decía que todos los planes comparten el ciclo para poder coordinar; ahora dice que el nivel usa un ciclo para los dos periodos y que en la práctica cada periodo puede tener el suyo.
+  - Nivel 6: el verde máximo «≈ 1,5 a 2 veces» pasa a 1,25 a 1,5 (hasta 1,7 con poco volumen), que es lo que dice el manual de la FHWA; el juego no calcula ese factor, el tope se elige entre 15 y 60 s.
+  - Nivel 7: «hueco crítico ≈ 4 s» pasa a «entre 3,2 y 5,2 s», que es lo que usa el motor.
+  - Nivel 9: se aclara que 1,2 m/s es la velocidad del juego.
+  - Nivel 11: detección «60 a 70 m» pasa a «entre 6 y 75 m» (`priority.ts`).
+  - Nivel 12: detección «100 m» pasa a «110 m» (`priority.ts`).
+  - Nivel 14: «hueco crítico ≈ 4 s» pasa a los 3,6 s de referencia del motor (`CAR.ringNeed`).
+  - Nivel 16: «para niños se usa 1,0 m/s o menos» pasa a «1,2 m/s para todos», que es lo que hace el motor.
+- **Decisiones pendientes de Alex** (¿se cambia el código para seguir a la fuente? Hoy la diferencia solo se declara en «Lo que este juego simplifica»; cambiarla mueve los resultados dorados y la calibración de estrellas):
+  1. Velocidad peatonal: 1,2 m/s en el juego contra 1,07 m/s (3,5 ft/s) del MUTCD 2009 para el despeje (niveles 9 y 16).
+  2. Mínimo del control `walk`: 3 s contra el mínimo de 4 s que admite el MUTCD (recomienda 7 s).
+  3. Escolares: el juego no tiene una velocidad menor para niños (el MUTCD pide considerar menos de 1,07 m/s; ninguna fuente leída da la cifra).
+  4. Zona escolar: los vehículos llegan a 50 km/h; la LGMSV (art. 49, fracc. III, inciso b) limita a 20 o 30 km/h.
+  5. Glorieta: hueco de referencia de 3,6 s contra 5,1 s del NCHRP 572 (rango local 2,5 a 5,5 s); además la simulación no usa la fórmula de capacidad que cita el nivel.
+  6. Hora pico y evento: un solo ciclo para todos los periodos, cuando el manual dice que el ciclo suele cambiar con la hora.
+  7. Menores, solo anotadas: todo-rojo con vehículo de 4,5 m (el manual cita 6,1 m); distancias de detección y topes de prioridad sin fuente; la fórmula de espera media del peatón y la ocupación de 1,4 personas por coche no se verificaron en una fuente abierta.
+
 ### Pendiente del alcance original
 
 Retornos, rampa de incorporación, ciclovía, cruce con ferrocarril, incidente con desvío, falla de semáforo (intermitente), red 2×2 adaptativa, red con transporte público y emergencias, y los dos corredores reales (León y Querétaro, que siguen como `PENDIENTE` hasta tener datos abiertos verificados). También queda el neerlandés (archivado) y el control en vivo durante la corrida (hoy el jugador responde con el plan, no con clics).

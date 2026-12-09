@@ -118,6 +118,12 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 
 .tierNote { background: #eef4fd; border-left: 4px solid var(--accent); padding: 8px 10px; border-radius: 6px; font-size: .9rem; }
 .learn summary { font-weight: 700; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .learn p { margin: 6px 0; }
+.learn .sourced { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--line); font-size: .92rem; overflow-wrap: anywhere; }
+.learn .sourced h4 { margin: 10px 0 4px; font-size: .92rem; }
+.learn .noSource { color: #6b7280; font-style: italic; }
+.learn .sources { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .85rem; }
+.learn .sources a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.learn .sources a:hover, .learn .sources a:focus-visible { text-decoration-thickness: 2px; }
 .why { font-size: .85rem; color: #33405c; background: #f6f1e4; border-radius: 6px; padding: 6px 8px; margin: 0; }
 .lothers { font-size: .72rem; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
 .resultBox { max-height: 92vh; overflow-y: auto; }

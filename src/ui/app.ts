@@ -8,6 +8,7 @@ import {
 } from '../sim';
 import { drawChart } from './chart';
 import { pickExplain } from './explain';
+import { learnHtml } from './learn';
 import { getBest, saveBest } from './progress';
 import { reportHtml, scenariosHtml } from './report';
 import { sound } from '../audio';
@@ -181,14 +182,6 @@ export function mountApp(root: HTMLElement): void {
       return u === '%' ? t('unit.pct', { n: num(v) }) : u === 's' ? t('unit.s', { n: num(v) }) : num(v);
     };
 
-    /** Tarjeta «Aprende»: qué es, para qué sirve y cómo se calcula lo que enseña el nivel. */
-    function learnHtml(): string {
-      const part = (k: string) => (hasText(`${level.i18n}.learn.${k}`) ? `<p><strong>${t('learn.' + k)}</strong> ${t(`${level.i18n}.learn.${k}`)}</p>` : '');
-      const body = part('what') + part('why') + part('how');
-      const tierNote = hasText(`${level.i18n}.tier.${difficulty}`) ? `<p class="tierNote">${t(`${level.i18n}.tier.${difficulty}`)}</p>` : `<p class="tierNote">${t('tier.' + difficulty + '.desc')}</p>`;
-      return `<details class="card learn" open><summary>${t('learn.title')}</summary>${body}${tierNote}</details>`;
-    }
-
     function actuatedPanel(): string {
       const mk = (cls: string) => `<b class="mk ${cls}" id="mk_${cls}"></b>`;
       return `<section class="card act" id="actCard" aria-label="${t('act.title')}">
@@ -227,7 +220,7 @@ export function mountApp(root: HTMLElement): void {
           <div class="maps n${level.network?.count ?? 1}">${Array.from({ length: level.network?.count ?? 1 }, (_, i) => `<canvas id="map${i}" role="img" aria-label="${t('map.alt')}"></canvas>`).join('')}</div>
           <div class="legend" id="signals"></div>
         </section>
-        ${learnHtml()}
+        ${learnHtml(level.i18n, difficulty)}
         ${level.defaults.mode === 1 || controlIds.includes('mode') ? actuatedPanel() : ''}
       </div>
       <aside class="panel">
