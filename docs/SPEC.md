@@ -261,6 +261,60 @@ Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alt
 - **Margen estrecho:** la mejora es de ≈ 10 %, así que los umbrales de estrellas quedan juntos. En Profesional el mejor plan hallado no usa fase exclusiva (peatones con el tráfico, sin botón): con 120 personas/h fuera de los picos y giros solo a la derecha, la fase exclusiva cuesta más de lo que ahorra en esa combinación. No se forzó el resultado.
 - **Ciclovía (no incluida):** habría sido una variante del mecanismo de peatones con otra velocidad y otro cruce; no se hizo.
 
+### Línea de transporte (fase 1) (2026-12-09)
+
+Solo motor y pruebas (`src/sim/line.ts`, `tests/line.test.ts`); **sin UI, sin render y sin niveles todavía**. Es un módulo aparte: no toca `world.ts` ni los valores dorados. Prepara el capítulo «Transporte público» (`docs/investigacion-queretaro.md`, Parte 3).
+
+**Modelo**
+- **Circuito** cerrado de longitud `length` (m) con paradas en orden; N unidades circulan en un sentido por la misma vía y **no se adelantan** (separación mínima `minGap`; una parada atiende una unidad a la vez). Velocidad de crucero constante; paran en todas las paradas. Paso fijo `LINE_DT` = 0,5 s y tiempo en pasos enteros.
+- **Pasajeros:** llegadas de Poisson por parada (`demand`, pasajeros/min) con **un RNG por parada** derivado de la semilla: las llegadas son idénticas con cualquier flota o control (hay prueba), así que las comparaciones son pareadas. Suben por orden de llegada. En cada parada baja la fracción `alight` de los que van a bordo, de forma determinista (los más antiguos primero, con arrastre de la fracción).
+- **Tiempo de parada** = `doorTime` + `alightTime` × los que bajan + `boardTime` × los que suben (primero bajan, luego suben; quien llega durante la parada también sube). De aquí sale el amontonamiento: no hay ninguna regla que lo provoque.
+- **Ciclo nominal** (`nominalCycle`): C = (L/v + paradas × puertas) / (1 − Σλ·(sube + baja)/N). El **intervalo programado** es C/N si el nivel no da otro; con él se reparten las unidades al inicio (a intervalos iguales en tiempo) y se mide el amontonamiento.
+- **Controles:** (a) retención `hold.headway` en las paradas `control`: la unidad no sale hasta que pase ese tiempo desde la salida de la de adelante, con puertas abiertas; (b) tope de tiempo de parada `maxDwell`: pasado el tope no sube nadie más; (c) número de unidades `buses`.
+- **Incidente** (`incident`): la primera unidad que pasa por `x` desde `t0` queda descompuesta y bloquea el carril. Las respuestas son **opciones combinables**, no excluyentes: `tow` (la grúa despeja a los `clear` s), `relief` (unidad de relevo a los `arrive` s, transbordo de `transfer` s), `shortTurn` (los de atrás dan la vuelta en `turnTime` s). Sin ninguna: sin respuesta.
+- **Métricas** (`lineMetrics`, con ventana de tiempo opcional): espera media y p95 (de la llegada a subir; **incluye a quienes siguen esperando**, como la demora de vehículos), CV de los intervalos entre salidas de una misma parada, % de intervalos < 25 % del programado, pasajeros que no cupieron (únicos), los que dejó el tope de parada, tiempo medio a bordo, pasajeros varados, unidades descompuestas en el carril, máximo de unidades detenidas detrás de otra, pasajero·s retenidos y costo operativo (unidades × horas).
+
+**Supuestos (todos editables por nivel; ninguno es dato de Querétaro ni de otra ciudad)**
+- `doorTime` 4 s: SUPUESTO; cae en el rango de 2 a 5 s de los apuntes del IIT Delhi (Kumar, 2024; [28] de la investigación, confianza media) e incluye lo que se pierde al frenar y arrancar, que no se simula. `boardTime` 3 s y `alightTime` 2 s por pasajero: SUPUESTO **sin fuente verificada**. El TCQSM no se pudo abrir: no se le atribuye ninguna cifra.
+- Velocidad 7 m/s, capacidad 80, `minGap` 15 m, transbordo 60 s: SUPUESTOS. Los tiempos de grúa y de relevo son parámetros de cada nivel o prueba, no datos.
+
+**Ambigüedades anotadas**
+- **N, velocidad e intervalo programado sobredeterminan la línea.** Mandan N y la velocidad (el intervalo real es ciclo/N); el intervalo programado solo fija el despacho inicial y el umbral de amontonamiento.
+- **«Se descompone en t0 en la posición x»:** se avería la primera unidad que pasa por x a partir de t0 (no se elige cuál).
+- **Unidad de relevo:** leída literal, rescata a los pasajeros y suma una unidad, pero **no despeja el carril** (eso lo hace la grúa). En un circuito sin adelantamiento también termina detenida detrás de la descompuesta. Entra justo delante de la descompuesta y cuenta en el costo desde la avería.
+- **Grúa sin relevo:** los pasajeros de la unidad retirada esperan en el punto y los recoge la siguiente unidad que pasa (mismo tiempo de transbordo).
+- **Retorno corto en un circuito:** se supone que el circuito es una ruta de ida y vuelta por la misma calle, así que x y L − x quedan uno frente al otro; la unidad da la vuelta en la parada más cercana antes del bloqueo cuyo punto de enfrente queda después de él. Como no hay destinos, quienes van a bordo siguen en la unidad: el daño del retorno se ve solo en las paradas que se quedan sin servicio.
+- **Costo:** la unidad descompuesta deja de contar cuando la grúa se la lleva.
+
+**Qué enseña**
+- Con operación regular la espera es H/2 y baja con más unidades (a más costo).
+- La espera real es (H/2)(1 + CV²): la irregularidad cuesta aunque el intervalo medio sea el mismo.
+- El amontonamiento aparece solo, sin perturbación externa, y más unidades sin regulación no lo arreglan.
+- La retención regulariza, pero solo con holgura, y la holgura hace más lento el viaje.
+- Un tope de parada demasiado corto deja gente abajo; una avería sin despejar detiene toda la línea; el relevo atiende a los varados y la grúa libera la vía.
+
+**Qué NO enseña / limitaciones**
+- **Sin elección de ruta ni destinos:** los pasajeros no eligen, no desisten y no tienen destino (solo una fracción que baja por parada).
+- **Sin interacción con semáforos ni con el tráfico:** velocidad constante; no usa `world.ts` (ni TSP, ni carril confinado, ni colas).
+- **Sin adelantamiento y una sola plaza por parada:** las unidades amontonadas no se rebasan ni abren puertas a la vez, así que el amontonamiento es **más severo que en la calle** (aquí toda la flota acaba en un solo pelotón).
+- **Sin datos calibrados de Querétaro:** la línea de las pruebas es genérica (6 km, 12 paradas, 1 pasajero/min por parada). Nada de esto se puede presentar como la T01, la R301 ni como el protocolo de la AMEQ.
+- Solo circuito (falta la línea de ida y vuelta con terminales y tiempo de regulación), sin saltar paradas ni exprés, sin troncal-alimentadoras ni transbordos entre líneas, sin estaciones de varias puertas, sin aceleración, y la retención es solo por intervalo hacia adelante (no por horario ni la de Daganzo/Xuan).
+
+**Resultados de las pruebas** (18 pruebas; línea genérica de 6 km, 12 paradas, 6 unidades a 8 m/s, 1 pasajero/min por parada, 25 % baja en cada parada; semillas 1 a 5 salvo indicación)
+1. *Sin variabilidad:* H = 133 s exactos, CV = 0, espera 66,9 s con llegadas regulares y 66,0 s con Poisson (H/2 = 66,5).
+2. *Espera con intervalos irregulares* (capacidad amplia, 3 h): espera medida / (H/2)(1 + CV²) = 1,05 contando a quienes siguen esperando y 0,97 solo con quienes subieron (tolerancia declarada: 10 %), con CV medio de 2,4.
+3. *Amontonamiento:* sin control el CV pasa de 1,23 (hora 1) a 2,08 (hora 3) y 67 % de los intervalos quedan amontonados; espera media 637 s frente a los ≈ 80 s de H/2. Con retención (umbral = H, una de cada tres paradas): CV 0,22 → 0,40, 0 % amontonados, espera 88 s.
+4. *Incidente* a los 30 min en una corrida de 2 h (semillas 1 a 3, línea sin regular): sin incidente 290 a 440 s de espera; sin respuesta 1 740 a 1 880 s, la unidad sigue en el carril y las otras cinco quedan detenidas; grúa a los 5 / 15 / 30 min: ≈ 550 / 630 / 810 s (monótono); relevo a los 5 min: ≈ 1 260 s y ningún varado, pero el carril sigue bloqueado; relevo + grúa a los 15 min: ≈ 505 s; retorno corto: ≈ 620 s con 4 unidades detenidas en vez de 5.
+5. *Determinismo:* misma semilla, mismas métricas. 6. *Un autobús sin demanda:* cero pasajeros y un paso por vuelta (798 s).
+
+**Hallazgos que no cuadraron con lo esperado (se corrigió la prueba, no los parámetros)**
+- **Más unidades sin regulación no dan menos espera a las 2 h.** La primera versión de la prueba falló (semilla 1: 8 unidades 432 s, 4 unidades 367 s). En la primera media hora sí se cumple; después el amontonamiento se come la flota. Con retención con holgura la espera sí sigue a H/2: 139 / 77 / 55 s con 4 / 6 / 8 unidades. Ambas cosas tienen prueba.
+- **La línea sin control se amontona sola en ≈ 1 h**, sin perturbación, hasta dejar gente abajo con capacidad 80. Es coherente con la teoría (inestable), pero la velocidad del colapso depende de los supuestos de subir/bajar y de que no hay adelantamiento: **no está calibrada**.
+- **Retención sin holgura no aguanta:** con umbral = H el CV vuelve a crecer (hasta ≈ 1 en 6 h en una de cada tres paradas); con 0,8 × H la línea se amontona igual; con 1,2 × H queda en CV ≈ 0,05, con intervalo medio de 192 s en vez de 160 s y más tiempo a bordo (370 s frente a 347 s con umbral = H). Coincide en sentido con lo que la investigación cita de Daganzo y Xuan et al., pero no reproduce su método.
+- **Tope de parada de 8 s:** con esta demanda es insuficiente (caben ≈ 1,3 pasajeros por parada y llegan ≈ 2,7): deja 1 351 pasajeros abajo y la espera se dispara. El tope sirve como límite de carga solo si es mayor que la demanda media por parada; el nivel tendrá que mostrar ese borde.
+- **Un relevo más tardío no siempre da más espera** (≈ 1 210 s a los 20 min frente a ≈ 1 260 s a los 5 min): como no despeja el carril, solo cambia cuándo entra la unidad extra. Lo que sí empeora al tardar es el tiempo a bordo de los varados (hay prueba).
+- **Pendiente:** las pruebas del incidente corren sobre una línea sin regular (ya amontonada); para los niveles conviene repetirlas con retención activa y decidir cómo convive la retención con un bloqueo.
+
 ### Pendiente del alcance original
 
 Retornos, rampa de incorporación, ciclovía, cruce con ferrocarril, incidente con desvío, falla de semáforo (intermitente), red 2×2 adaptativa, red con transporte público y emergencias, y los dos corredores reales (León y Querétaro, que siguen como `PENDIENTE` hasta tener datos abiertos verificados). También queda el neerlandés (archivado) y el control en vivo durante la corrida (hoy el jugador responde con el plan, no con clics).
