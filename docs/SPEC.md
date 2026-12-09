@@ -263,7 +263,7 @@ Cada reto es **un cruce o una vialidad** que se puede **mejorar y probar con alt
 
 ### Línea de transporte (fase 1) (2026-12-09)
 
-Solo motor y pruebas (`src/sim/line.ts`, `tests/line.test.ts`); **sin UI, sin render y sin niveles todavía**. Es un módulo aparte: no toca `world.ts` ni los valores dorados. Prepara el capítulo «Transporte público» (`docs/investigacion-queretaro.md`, Parte 3).
+Solo motor y pruebas (`src/sim/line.ts`, `tests/line.test.ts`); **sin UI, sin render y sin niveles todavía** (llegaron en la fase 2a, más abajo). Es un módulo aparte: no toca `world.ts` ni los valores dorados. Prepara el capítulo «Transporte público» (`docs/investigacion-queretaro.md`, Parte 3).
 
 **Modelo**
 - **Circuito** cerrado de longitud `length` (m) con paradas en orden; N unidades circulan en un sentido por la misma vía y **no se adelantan** (separación mínima `minGap`; una parada atiende una unidad a la vez). Velocidad de crucero constante; paran en todas las paradas. Paso fijo `LINE_DT` = 0,5 s y tiempo en pasos enteros.
@@ -337,6 +337,87 @@ Solo motor y pruebas (`src/sim/line.ts`, `tests/line.test.ts`); **sin UI, sin re
   5. Glorieta: hueco de referencia de 3,6 s contra 5,1 s del NCHRP 572 (rango local 2,5 a 5,5 s); además la simulación no usa la fórmula de capacidad que cita el nivel.
   6. Hora pico y evento: un solo ciclo para todos los periodos, cuando el manual dice que el ciclo suele cambiar con la hora.
   7. Menores, solo anotadas: todo-rojo con vehículo de 4,5 m (el manual cita 6,1 m); distancias de detección y topes de prioridad sin fuente; la fórmula de espera media del peatón y la ocupación de 1,4 personas por coche no se verificaron en una fuente abierta.
+
+### Capítulo Transporte público (fase 2a) (2026-12-09)
+
+Tres niveles jugables sobre el motor de línea de la fase 1: **17 «Intervalo y espera»**, **18 «Amontonamiento y retención»** y **19 «Autobús descompuesto»** (capítulo 6, posiciones 16 a 18 de la campaña). Cada uno en las tres dificultades, con historia (Santa Elena, directora Valdez), tarjeta «Aprende» con fuentes, estrellas e informe técnico en Profesional. El motor de la fase 1 (`src/sim/line.ts`) **no se tocó**; los valores dorados tampoco.
+
+**Decisiones**
+- **Lista aparte, campaña común.** Los niveles de línea viven en `LINE_LEVELS` y no en `LEVELS`: `LEVELS` es la lista de cruces que recorren `levels.test.ts`, `learn.test.ts` y los dorados (todos llaman a `createWorld`). El menú, el desbloqueo (1★ en el anterior), «Siguiente», `?nivel=` y `positionOf` usan `CAMPAIGN` = cruces + líneas ordenados por `LEVEL_CHAPTER`. Los ids 17 a 19 son claves estables del progreso.
+- **Módulos nuevos:** `src/sim/lineLevel.ts` (plan del jugador → configuración del motor, puntaje, escenarios, presupuesto), `src/render/line.ts` (diagrama), `src/ui/lineLevel.ts` (pantalla) y `src/ui/lineReport.ts` (tabla de escenarios e informe). `app.ts` solo decide qué pantalla abrir.
+- **Una misma línea de ejemplo para los tres niveles** (ficticia, sin datos de ninguna ciudad): circuito de 6 km, 12 paradas iguales, 1,5 pasajeros/min por parada, 25 % de los de a bordo baja en cada parada, 7 m/s entre paradas, capacidad 80, retención en una de cada tres paradas. Corrida de 2 h, 5 semillas; escenarios de cada dificultad como en los cruces (normal; +10 %; +20 % de **pasajeros**).
+- **El plan se fija con el día normal.** El intervalo programado (H = vuelta nominal / unidades) y el umbral de retención (holgura × H) se calculan con la demanda normal y no cambian en el día pico: el plan se decide antes de saber cómo viene el día.
+- **Puntaje (s por pasajero, menos es mejor):**
+  - 17: espera media + costo operativo repartido entre los pasajeros, con **10 pasajero·hora por unidad·hora** (SUPUESTO sin fuente; se fijó antes de calibrar y no se volvió a tocar). Sin un costo, la espera solo baja con la flota y no hay decisión.
+  - 18: espera media + tiempo medio a bordo, con el mismo peso (SUPUESTO). Sin el tiempo a bordo, más holgura siempre «gana».
+  - 19: espera media + tiempo de los pasajeros varados repartido entre todos. `strandedPassengers` del motor solo mira el final, así que la capa del nivel acumula pasajero·s varados paso a paso.
+- **Incidente sin resolver = 0★** (como un plan con riesgo): si al terminar la unidad sigue en el carril o queda gente varada, el plan no aprueba. Es una regla del juego, no un resultado del modelo (ver hallazgos).
+- **Presupuesto por dificultad en el 19** (miles de pesos ficticios): grúa normal 10, grúa urgente 30, relevo 20, retorno corto 10; presupuesto de 30 en Hobbie y 40 en Entusiasta y Profesional. `budget` admite un número o un valor por dificultad.
+- **Tiempo comprimido:** a ×1 se simula un paso (0,5 s) por cuadro, ≈ 30 s simulados por segundo; la corrida de 2 h dura ≈ 4 min (1 min a ×4). Se avisa junto a los botones de velocidad. `?t=` adelanta con el paso de la línea.
+- **Diagrama:** el circuito se dibuja como ida (arriba) y vuelta (abajo), de modo que x y L − x quedan enfrentados: es el supuesto geométrico del retorno corto. Paradas (rombo azul = parada de control), un punto por pasajero esperando (hasta 10) y el número, que se pone naranja o rojo cuando el primero de la fila lleva más de 1 o 2 intervalos; autobuses con barra de ocupación; insignias de retenido (pausa amarilla), detenido detrás de otro (naranja) y descompuesto (rojo), y la etiqueta de varados.
+- **Calibración (`npm run calibrar-linea -- 17 18 19`):** como hay pocos planes (10, 22, 110 y 12), recorre **todas** las combinaciones de la rejilla en vez de buscar por coordenadas; guarda el mejor y fija umbrales como múltiplos suyos: Hobbie 1,04 / 1,15 / 1,3, Entusiasta 1,04 / 1,12 / 1,25, Profesional 1,03 / 1,1 / 1,2 (fijados antes de calibrar; son más estrechos que los de los cruces porque el puntaje lleva un término fijo grande). El 19 usa 1,05 / 1,35 / 1,6 porque sus planes son discretos y el siguiente escalón queda lejos. Para decidir si hay una decisión real imprime el barrido, el ganador de cada escenario y la **diferencia pareada** (misma semilla) entre el mejor plan y cada rival, con su dispersión.
+
+**Supuestos (ninguno es dato de Querétaro ni de otra ciudad)**
+- Los del motor (fase 1): 4 s de puertas, 3 s por pasajero que sube, 2 s por el que baja, sin adelantamiento, una unidad por parada.
+- Avería a los 30 min en x = 1 750 m (a media ida, lejos de las terminales); grúa normal: carril libre a los 30 min; urgente: a los 10 min; relevo: llega a los 10 min, transbordo de 60 s; retorno corto: 2 min por unidad. Costos y presupuestos, ficticios.
+- El punto de la avería **sí importa**: junto a la terminal (x = 2 750 m) el retorno corto deja sin servicio una sola parada y casi no cuesta; a media ruta deja cinco. Se eligió «a media ruta» por ser el caso general, antes de mirar los resultados del presupuesto.
+
+**Resultados de calibración** (puntaje medio; entre corchetes, día normal | día pico; Δ = diferencia pareada con el mejor ± desviación)
+- **17, flota** (por defecto 3 unidades):
+
+  | Unidades | 3 | 4 | 5 | 6 | 7 | 8 | 10 | 12 |
+  |---|---|---|---|---|---|---|---|---|
+  | Espera media (s), día normal | 330 | 184 | 128 | 96 | 77 | 65 | 47 | 37 |
+  | Costo por pasajero (s), Hobbie | 430 | 318 | **295** | 297 | 311 | 332 | 382 | 438 |
+  | Profesional (normal y +20 %) | 543 | 319 | 289 | **283** | 293 | 311 | 354 | 405 |
+
+  Mínimo interior y plano: 5 y 6 empatan en Hobbie y Entusiasta (Δ 1,9 ± 2,0 y 0,1 ± 2,6: no es una señal, y los dos dan 3★); 4 y 7 ya pierden en todas las corridas (Δ 23 ± 1,5 y 16 ± 2,2). Con +20 % la flota de 5 deja gente abajo y gana 6. Umbrales: 306,9 / 339,3 / 383,6; 300,5 / 323,6 / 361,2; 291,2 / 311 / 339,3.
+- **18, retención** (por defecto apagada: 994 s, CV 1,6, 41 % de intervalos amontonados, ≈ 440 pasajeros que no caben):
+  - Hobbie (retención + holgura): mejor **1,1 × H = 520 s** (espera 96 s, CV 0,08). 1,15: Δ 14 ± 3; 1,2: Δ 32 ± 4; 1,5: Δ 144 ± 4; 1,05: Δ 38 ± 46 (inestable); 1,0: Δ 117 ± 51. Óptimo interior claro. Umbrales 540,7 / 597,9 / 675,9.
+  - Entusiasta y Profesional (+ tope de parada): mejor **holgura 1,05 con tope de 45 s** (518,5 y 530,7). Topes de 20 y 30 s son desastrosos (≥ 700 s: dejan abajo a 800 a 2 000 pasajeros); 60 s y «sin tope» quedan 3 % detrás (sin tope, lo mejor es 1,15: Δ 19 ± 7 en Entusiasta, peor en 10 de 10). Umbrales 539,2 / 580,7 / 648,1 y 546,6 / 583,7 / 636,8.
+- **19, avería** (por defecto sin respuesta: 1 750 s y sin resolver):
+
+  | Plan | Costo | Puntaje (día normal) |
+  |---|---|---|
+  | Grúa urgente + relevo + retorno | 60 | 213 |
+  | Grúa normal + relevo + retorno | 40 | 226 |
+  | Grúa urgente + relevo | 50 | 282 |
+  | Grúa urgente + retorno | 40 | 294 |
+  | Grúa urgente | 30 | 338 |
+  | Grúa normal + relevo | 30 | 409 |
+  | Grúa normal + retorno | 20 | 414 |
+  | Grúa normal | 10 | 716 |
+  | Relevo + retorno, sin grúa | 30 | 645 (sin resolver) |
+
+  Con 30 (Hobbie) gana la grúa urgente sola (Δ de las otras dos opciones: 71 ± 23 y 76 ± 14, peores en 5 de 5). Con 40 gana grúa normal + relevo + retorno (232 y 241; la siguiente, grúa urgente + retorno, Δ 69 ± 13 y 66 ± 10, peor en 10 de 10). Mismo ganador en día normal y pico. Umbrales 355,1 / 456,6 / 541,2; 243,3 / 312,8 / 370,7; 252,6 / 324,8 / 385.
+
+**Hallazgos (no se forzó ningún parámetro)**
+- **Con el tope de parada, la holgura casi deja de importar:** con tope de 45 s, 1,0, 1,05 y 1,1 quedan en un empate (Δ 6 a 12 con desviación de 6 a 15). El tope hace de regulador. Por eso las estrellas de Entusiasta y Profesional no dependen de esa elección (5 y 6 planes dan 3★, entre ellos 1,15 sin tope).
+- **Con retención, la holgura no cambia la espera** (95 a 110 s entre 1,1 y 1,5): lo que sube es el tiempo a bordo. Coincide con la nota de la fase 1 (puertas abiertas durante la retención).
+- **Sin presupuesto, en el 19 «todo a la vez» domina:** no hay decisión sin el lado del costo. La decisión del nivel existe por el presupuesto, y así se dice en «Lo que este juego simplifica».
+- **El modelo no castiga dejar la unidad en el carril si hay relevo y retorno** (645 s sin grúa contra 716 s con grúa normal sola): como no hay destinos ni tráfico general, una línea recortada «funciona». Eso es lo contrario de la práctica, así que no se dejó a la simulación: la regla «incidente sin resolver = 0★» lo impide y la tarjeta lo explica.
+- **Con poco presupuesto gana despejar rápido; con más, gana repartirlo** (grúa normal + relevo + retorno le gana a grúa urgente + retorno). Es coherente con la idea de despejar el carril como prioridad, pero depende de los tiempos supuestos (30 y 10 min).
+
+**Controles probados y descartados (no producen una decisión)**
+- *Holgura en el 17:* con el puntaje de espera + costo, cualquier holgura ≥ 1,15 da lo mismo. El 17 solo tiene la flota en las tres dificultades; cambian los escenarios y los umbrales.
+- *Cada cuántas paradas se controla (18):* más puntos de control nunca empeoran (1 de cada 1, 2 o 3 empatan; solo la terminal no alcanza). Óptimo en el borde: queda fijo en una de cada tres.
+- *Holgura en el 19:* como el puntaje no lleva tiempo a bordo, más holgura siempre mejora (óptimo en el borde, 1,5). Queda fija en 1,2. Por eso Entusiasta y Profesional no agregan controles en el 19: cambia el presupuesto.
+
+**Qué NO enseña**
+- No hay datos de Querétaro ni de ninguna ciudad; los tiempos de grúa y relevo son supuestos y no un protocolo real (no se encontró ninguno publicado).
+- La fórmula (H/2)(1 + CV²) se muestra en el informe junto a la medición, pero solo está comprobada sin retención; la fuente original (Osuna y Newell, 1972) no se pudo abrir y aparece como «sin fuente verificada».
+- El retorno corto no perjudica a quien iba más allá del bloqueo (no hay destinos); el carril bloqueado no afecta a coches (no hay tráfico general ni choques secundarios); la unidad de relevo no despeja el carril.
+- El amontonamiento es más severo y rápido que en la calle (sin adelantamiento, una plaza por parada), y la retención es la más simple (intervalo hacia adelante), no la de Daganzo ni la de Xuan et al.
+- El peso del costo operativo (17) y la suma espera + a bordo (18) son criterios del juego: con otros pesos el óptimo se mueve.
+- Las respuestas al incidente se eligen antes de la corrida, no en vivo (igual que la ambulancia): la corrida sigue siendo determinista.
+
+**Fuentes en «Aprende»:** solo las que la investigación abrió (Xuan et al. 2011, FHWA TIM y sus medidas, MUTCD 11ª ed. cap. 6O, LGMSV, ENAMOV y la guía del reglamento municipal de Querétaro, esta última con sus tres reservas). «Servicio puente» se explica como término ferroviario sin enlace (sus dos fuentes no se abrieron); de Delgado et al. (2012) solo se leyó el resumen y no se cita ninguna cifra; al TCQSM no se le atribuye nada. `tests/lineLevels.test.ts` fija la lista de enlaces permitidos.
+
+**Pendientes del capítulo**
+- **Nivel D, tiempo de abordaje y puertas:** cobro a bordo contra prepago, número de puertas, tope de parada como conteo. Necesita cotejar los segundos por pasajero con el TCQSM (no se pudo abrir).
+- **Nivel E, troncal y alimentadoras con transbordo:** hace falta que los pasajeros tengan destino y que haya más de una línea; el motor actual no tiene ninguna de las dos cosas.
+- **Nivel F, una ruta para Querétaro con datos reales parciales:** R301 (14 paradas, 7 unidades, ≈ 15 min) o Paseo 5 de Febrero; intervalos y demanda por parada no se publican, así que irían marcados `ESTIMADO`.
+- También: línea de ida y vuelta con terminales y tiempo de regulación, adelantamiento y paradas de varias plazas, respuestas al incidente en vivo, y revisar con un texto de referencia la fórmula de la espera.
 
 ### Pendiente del alcance original
 

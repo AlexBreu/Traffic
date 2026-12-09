@@ -29,6 +29,7 @@ npm test                     # pruebas (Vitest, sin navegador): sim/, niveles, g
 npm run build                # dist/ estático
 npm run barrido -- 3         # barre los controles de un nivel (calibración a mano)
 npm run calibrar -- 9        # busca el mejor plan de cada dificultad y fija umbrales (escribe en el JSON del nivel)
+npm run calibrar-linea -- 17 # lo mismo para los niveles de línea de transporte (17 a 19); --ver no escribe
 npm run umbrales -- 9        # recalcula umbrales a partir del mejor plan ya guardado
 ```
 
