@@ -99,15 +99,18 @@ describe('línea: teoría de la espera', () => {
   it('(2) con llegadas al azar e intervalos irregulares: espera ≈ (H/2)(1 + CV²)', () => {
     // Tiempo de parada dependiente de la demanda (valores por defecto) y una perturbación: los intervalos se desordenan.
     // Tolerancia declarada: 10 % en el promedio de 5 semillas. La fórmula usa los intervalos entre SALIDAS y la espera
-    // se mide hasta SUBIR (antes de la salida), así que se espera un sesgo pequeño hacia abajo.
-    const ratios = [1, 2, 3, 4, 5].map((seed) => {
-      const m = lineMetrics(run({ ...BASE, warmup: 900, delays: [{ bus: 0, t: 30, seconds: 90 }] }, seed, 3 * HOUR));
+    // se mide hasta SUBIR (antes de la salida), así que se espera un sesgo pequeño hacia abajo en quienes subieron;
+    // contar a quienes siguen esperando al final lo empuja hacia arriba.
+    // Capacidad amplia (1000): la fórmula supone que todos suben al primer autobús que pasa. Con la capacidad por
+    // defecto (80) la línea sin control se amontona tanto que hay pasajeros que no caben (primera versión de esta prueba).
+    const ms = [1, 2, 3, 4, 5].map((seed) => lineMetrics(run({ ...BASE, capacity: 1000, warmup: 900, delays: [{ bus: 0, t: 30, seconds: 90 }] }, seed, 3 * HOUR)));
+    for (const m of ms) {
       expect(m.leftBehind).toBe(0);
       expect(m.headwayCv).toBeGreaterThan(0.2);
-      const theory = (m.headwayMean / 2) * (1 + m.headwayCv ** 2);
-      return m.meanWait / theory;
-    });
-    expect(Math.abs(mean(ratios) - 1)).toBeLessThan(0.1);
+    }
+    const theory = (m: (typeof ms)[number]) => (m.headwayMean / 2) * (1 + m.headwayCv ** 2);
+    expect(Math.abs(mean(ms.map((m) => m.meanWait / theory(m))) - 1)).toBeLessThan(0.1);
+    expect(Math.abs(mean(ms.map((m) => m.meanWaitBoarded / theory(m))) - 1)).toBeLessThan(0.1);
   });
 });
 
@@ -141,19 +144,48 @@ describe('línea: amontonamiento y controles', () => {
     expect(mean(ctl.map((m) => m.heldPassengerSeconds))).toBeGreaterThan(0);
   });
 
-  it('más unidades: menos espera y más costo operativo', () => {
-    const few = lineMetrics(run({ ...BASE, buses: 4 }));
-    const many = lineMetrics(run({ ...BASE, buses: 8 }));
-    expect(many.meanWait).toBeLessThan(few.meanWait);
+  // Línea regulada: retención con holgura (1,2 × intervalo nominal de esa flota) en una de cada tres paradas.
+  const regulated = (input: Input): Input => ({
+    ...input,
+    hold: { headway: (1.2 * nominalCycle(input)) / input.buses },
+    stops: input.stops.map((s, i) => ({ ...s, control: i % 3 === 0 })),
+  });
+
+  it('retención sin holgura no basta a la larga; con holgura estabiliza y hace más lento el viaje', () => {
+    // Hallazgo anotado en SPEC: con umbral = intervalo nominal (sin holgura) el CV vuelve a crecer en la tercera hora
+    // en varias semillas; con 1,2 × el intervalo queda regular, a cambio de una vuelta más larga.
+    const tight = [1, 2, 3, 4, 5].map((s) => run(held, s, 3 * HOUR));
+    const slack = [1, 2, 3, 4, 5].map((s) => run(regulated(perturbed), s, 3 * HOUR));
+    const lateCv = (ls: typeof tight) => mean(ls.map((l) => lineMetrics(l, 2 * HOUR, 3 * HOUR).headwayCv));
+    for (const l of slack) expect(lineMetrics(l, 2 * HOUR, 3 * HOUR).headwayCv).toBeLessThan(0.15);
+    expect(lateCv(slack)).toBeLessThan(lateCv(tight));
+    expect(mean(slack.map((l) => lineMetrics(l).headwayMean))).toBeGreaterThan(1.1 * H);
+    expect(mean(slack.map((l) => lineMetrics(l).meanOnboard))).toBeGreaterThan(mean(tight.map((l) => lineMetrics(l, 0, HOUR).meanOnboard)));
+  });
+
+  it('más unidades: menos espera y más costo operativo (línea regulada)', () => {
+    const few = lineMetrics(run(regulated({ ...BASE, buses: 4 })));
+    const many = lineMetrics(run(regulated({ ...BASE, buses: 8 })));
+    expect(many.meanWait).toBeLessThan(0.6 * few.meanWait);
     expect(few.unitHours).toBeCloseTo(8, 6);
     expect(many.unitHours).toBeCloseTo(16, 6);
   });
 
+  it('sin regulación, duplicar la flota no reduce la espera a la mitad (se amontonan)', () => {
+    // Hallazgo: la primera versión de esta prueba esperaba «más unidades = menos espera» sin control y falló
+    // (semilla 1, 2 h: 8 unidades 432 s, 4 unidades 367 s). H/2 predice la mitad; el amontonamiento se lo come.
+    const wait = (buses: number, from: number, to: number) => mean([1, 2, 3, 4, 5].map((s) => lineMetrics(run({ ...BASE, buses }, s), from, to).meanWait));
+    // En la primera media hora, antes de amontonarse, sí: más unidades = menos espera.
+    expect(wait(8, 0, 1800)).toBeLessThan(0.7 * wait(4, 0, 1800));
+    expect(wait(8, 0, 2 * HOUR)).toBeGreaterThan(0.7 * wait(4, 0, 2 * HOUR));
+  });
+
   it('capacidad: con unidades chicas hay pasajeros que no caben', () => {
-    expect(lineMetrics(run(BASE)).leftBehind).toBe(0);
-    const small = lineMetrics(run({ ...BASE, capacity: 6 }));
+    const big = lineMetrics(run(regulated(BASE)));
+    const small = lineMetrics(run(regulated({ ...BASE, capacity: 6 })));
+    expect(big.leftBehind).toBe(0);
     expect(small.leftBehind).toBeGreaterThan(0);
-    expect(small.meanWait).toBeGreaterThan(lineMetrics(run(BASE)).meanWait);
+    expect(small.meanWait).toBeGreaterThan(big.meanWait);
   });
 
   it('tope de tiempo de parada: deja gente abajo y acorta la vuelta', () => {
